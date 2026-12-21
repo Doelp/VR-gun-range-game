@@ -1,0 +1,5 @@
+# Godot import cache and per-user editor state
+.godot/
+*.translation
+export_presets.cfg
+build/

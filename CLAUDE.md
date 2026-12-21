@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+A personal sandbox gun range for SteamVR, played on a **Valve Index**. Current state: one range scene, a hand-made pistol, ring targets, knock-over cans, and a **gun fabricator** station where guns are generated from a text description (Claude API, Claude Code CLI, or offline presets). Update this file as the project grows.
+
+## Stack (decided)
+
+- **Engine:** Godot 4.8 (GDScript), Forward+ renderer.
+- **VR:** Godot's built-in OpenXR, with SteamVR as the OpenXR runtime (the Index has no other runtime). Do not add the old OpenVR/SteamVR GDExtension.
+- **Interaction:** [Godot XR Tools](https://github.com/GodotVR/godot-xr-tools) 4.5.2, vendored in `addons/godot-xr-tools/` (pickables, hand poses, locomotion, snap zones). Its autoloads (`XRToolsUserSettings`, `XRToolsRumbleManager`) are registered in `project.godot`.
+- **Tests:** [GUT](https://github.com/bitwes/Gut) 9.7.1, vendored in `addons/gut/`; tests in `tests/`, config in `.gutconfig.json`.
+- Don't edit vendored addons; upgrade them by replacing the folder from a release tag.
+
+## Commands
+
+Assume a Godot 4.8 binary as `godot` (in the cloud container it is not preinstalled: download `Godot_v4.8-stable_linux.x86_64.zip` from the godotengine/godot GitHub releases). Run `--import` once on a fresh checkout before anything else.
+
+```bash
+godot --headless --import                                                    # build .godot/ import cache
+godot --headless -s addons/gut/gut_cmdln.gd -gexit                           # all tests (.gutconfig.json)
+godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/test_weapon_state.gd -gexit   # one file
+godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/test_weapon_state.gd -gunit_test_name=test_fires_when_chambered -gexit  # one test
+python3 tools/make_sfx.py                                                    # regenerate placeholder WAVs in assets/audio/
+# Desktop screenshot without a headset (needs Xvfb + mesa-vulkan-drivers in a headless box):
+xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vulkan --resolution 1600x900 res://tools/screenshot.tscn -- out=$PWD/docs/screenshot.png
+# ...same with `view=fabricator` and out=$PWD/docs/fabricator.png for the fabricator station
+```
+
+- VR itself can only be tested on the user's machine with SteamVR running; the cloud container has no headset. Keep game logic (ammo, chambering, scoring) in plain scripts GUT can exercise headlessly, separate from XR nodes.
+- Throwaway scripts run with `godot <scene.tscn>` should start a failsafe `get_tree().create_timer(N).timeout -> quit()`: a script error in `_ready` otherwise leaves Godot running forever. `-s` scripts can't see autoloads, so anything loading XR Tools scenes must run as a scene, not via `-s`.
+- Tests never call real AI backends (they use fakes and canned responses). A real end-to-end check costs a few cents: run a throwaway scene that creates a `Fabricator`, sets `mode = Fabricator.Mode.CLAUDE_CODE` (or API with a key) and awaits `fabricate("...")`.
+- Commit the `*.uid` and `*.import` files Godot generates next to sources; `docs/` has a `.gdignore` so its images aren't imported.
+
+## Valve Index specifics
+
+- `openxr_action_map.tres` is the XR Tools demo map, which already has the Index profile. XR Tools and our scripts use its action names: `trigger_click` (fire), `grip` (pick up), `primary` (left stick move / right stick turn), `ax_button` (A: drop magazine), `by_button` (B: rack / slide release), `haptic`.
+- The `StartXR` node (XR Tools) in `range.tscn` initialises OpenXR, sets `use_xr` on the viewport, and sets `Engine.physics_ticks_per_second` to the headset refresh rate. Held weapons jitter if physics runs slower than the display, so keep it.
+- Controllers use the `aim` pose: a gun's origin is where the hand holds it, with the barrel along -Z. Grip/grab-point offsets have **not** been tuned in a headset yet.
+- `PlayerBody` has `head_behavior_mode = Disabled`: with the default (Fade) the view went black at spawn, because resting on the floor set off XR Tools' head-collision check.
+
+## Architecture
+
+- `scenes/range/range.tscn` (main scene): StartXR, environment, the player rig, bench, targets, cans.
+- `scenes/player/player.tscn`: `XROrigin3D` → camera, two `XRController3D`s, each with XR Tools low-poly hands + `FunctionPickup`; left stick moves, right stick turns; `PlayerBody`.
+- `scenes/fabricator/fabricator.tscn` sits behind the player (turn around): a table, an `XRToolsViewport2DIn3D` screen showing `fabricator_ui.tscn`, the XR Tools virtual keyboard, and a print pad. Both hands have an XR Tools `FunctionPointer` (laser only shows when aimed at UI) to use the screen.
+- Weapons are split in three layers:
+  - `WeaponData` (`weapon_data.gd`): a `Resource` of tuning values; each gun has a `.tres` (e.g. `pistol/pistol_data.tres`).
+  - `WeaponState` (`weapon_state.gd`): pure `RefCounted` mechanics (magazine count, chamber, slide lock, fire-rate cooldown, SEMI/BURST/AUTO via `press_trigger`/`release_trigger`/`tick`, manual bolt/pump actions). No nodes, so it is fully unit-tested.
+  - `Weapon` (`weapon.gd`, extends `XRToolsPickable`, `@tool`): reads the holding controller's buttons, hitscans from the `Muzzle` marker along -Z, applies impulse to rigid bodies, recoil, haptics and sound. Shotguns cast `pellets` rays inside `spread_degrees`. It expects child nodes named `Model`, `Model/Slide`, `Muzzle`, `MagWell`, plus optional audio/flash nodes (see the header comment).
+- Magazines (`Magazine`, `magazine.gd`) are pickables in a group the gun's `MagWell` (`XRToolsSnapZone`) names in `snap_require`: `pistol_magazine` for the hand-made pistol, `mag_<spec id>` for fabricated guns, so magazines only fit their own gun. While a magazine is seated, `WeaponState` owns the round count, and it is written back to the `Magazine` on eject. A hand pulling the magazine out is detected by polling the snap zone.
+- Scripts that extend XR Tools classes must be `@tool` (the base classes are, and XR Tools' editor code calls methods on them), and must guard runtime logic with `Engine.is_editor_hint()`.
+- Targets: anything with a `hit(info: Dictionary)` method gets called by a shot (`position`, `normal`, `direction`, `damage`, `weapon`). `RangeTarget` scores rings from the hit position in its local XY plane (`score_for_offset` is static and tested).
+- Physics layers (named in `project.godot`) follow XR Tools: 1 static world, 2 dynamic world (cans), 3 pickables, 17 held objects, 18 hands, 19 grab handles, 20 player body. Shots use `Weapon.hit_mask` (layers 1–3).
+- Fabricator pipeline (`scenes/fabricator/`):
+  - `GunSpec`: the gun as data. `json_schema()` is what the AI must return (every field required, no extras, as structured outputs need); `from_dict()` treats input as untrusted: it fills archetype defaults, falls back on unknown enum values, and clamps every number (`RANGES`). `to_weapon_data()` maps it onto `WeaponData`. Add a field in all four places (vars, schema, `from_dict`, `to_dict`).
+  - `GunBuilder`: builds a `Weapon` + `Magazine`s in code from primitives, honouring the node-name contract above; `magazine_length()` must match `build_magazine()`.
+  - Backends (`backends/`, all extend `FabricatorBackend` and return `ok(spec)` / `fail(msg)`):
+    - `AnthropicApiBackend`: raw HTTPS to `/v1/messages` (no Godot SDK exists) with `claude-opus-5-5`, `output_config.format` json_schema, effort `medium`, and server-side refusal fallback (`fallbacks: "default"` + beta header `server-side-fallback-2026-07-01`). Key from `ANTHROPIC_API_KEY` or `user://fabricator.cfg`.
+    - `ClaudeCodeBackend`: runs `claude -p <prompt> --output-format json --json-schema <schema> --tools= --no-session-persistence` on a thread and reads `structured_output`; it uses Claude Code's own login (e.g. a subscription). **`OS.execute` wraps arguments in double quotes without escaping inner quotes**, so every argument with quotes goes through `escape_quotes()`, and descriptions are stripped of shell metacharacters. Pass `--tools=`, not an empty string argument.
+    - `PresetBackend`: offline keyword matcher; always available, so AUTO mode never fails outright.
+  - `Fabricator`: AUTO tries API → Claude Code → presets, skipping unavailable ones and falling through failures (the status line lists what was skipped). Saves every spec as JSON in `user://guns/` and reprints from there; a new print removes earlier prints nobody picked up. Config: `docs/fabricator.example.cfg`.
+- Planned: voice input (speech-to-text) for the fabricator; modelled parts to replace primitives; world-space scoreboard UI; hand-pose tuning per gun.
+- Keep everything in text formats (`.tscn`, `.tres`, `.gd`) so scenes stay diffable; `.godot/` is git-ignored.

@@ -13,6 +13,7 @@
 class_name Weapon
 extends XRToolsPickable
 
+## `hit` is the first pellet's ray result ({} on a miss).
 signal fired(hit: Dictionary)
 signal dry_fired
 
@@ -29,7 +30,9 @@ signal dry_fired
 const MAX_IMPACT_MARKS := 64
 
 var state: WeaponState
-## Last shot's ray result ({} if it hit nothing). Handy for tests and UI.
+## Last shot's ray results, one per pellet ({} for a pellet that hit nothing).
+var last_hits: Array[Dictionary] = []
+## First pellet of the last shot. Handy for tests and UI.
 var last_hit: Dictionary = {}
 
 var _magazine: Magazine
@@ -52,7 +55,9 @@ func _ready() -> void:
 		return
 	assert(data != null, "%s has no WeaponData" % name)
 	state = WeaponState.new(data)
-	action_pressed.connect(_on_action_pressed)
+	action_pressed.connect(func(_p): press_trigger())
+	action_released.connect(func(_p): release_trigger())
+	dropped.connect(func(_p): release_trigger())
 	if _magwell:
 		_magwell.has_picked_up.connect(_on_magwell_picked_up)
 		# A magazine placed in the well in the editor starts seated.
@@ -73,27 +78,63 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
-	state.tick(delta)
+	for i in state.tick(delta):
+		_shot_effects()
 	_sync_magazine()
 	_poll_buttons()
 	_update_visuals(delta)
 
 
-## Pull the trigger once. Returns true if a round was fired.
-func fire() -> bool:
-	if not state.pull_trigger():
-		_play("DryFireAudio")
-		dry_fired.emit()
-		return false
+## Trigger down (from the holding controller). Fire modes are handled by
+## WeaponState: AUTO keeps firing and BURST finishes from _process.
+func press_trigger() -> bool:
+	if state.press_trigger():
+		_shot_effects()
+		return true
+	_dry_fire()
+	return false
 
-	last_hit = _cast_shot()
+
+func release_trigger() -> void:
+	state.release_trigger()
+
+
+## Fire exactly one round, ignoring fire mode. Returns true if it fired.
+func fire() -> bool:
+	if state.pull_trigger():
+		_shot_effects()
+		return true
+	_dry_fire()
+	return false
+
+
+func _dry_fire() -> void:
+	_play("DryFireAudio")
+	dry_fired.emit()
+
+
+func _shot_effects() -> void:
+	last_hits.clear()
+	for i in maxi(data.pellets, 1):
+		last_hits.append(_cast_shot(_spread_direction()))
+	last_hit = last_hits[0]
 	_slide_cycle = 1.0
 	_recoil = 1.0
 	_play("ShotAudio")
 	_flash()
 	_haptic(data.haptic_amplitude, data.haptic_duration)
 	fired.emit(last_hit)
-	return true
+
+
+func _spread_direction() -> Vector3:
+	var forward := -_muzzle.global_basis.z.normalized()
+	if data.spread_degrees <= 0.0:
+		return forward
+	# uniform over the cone's disc
+	var angle := deg_to_rad(data.spread_degrees) * sqrt(randf())
+	var around := randf() * TAU
+	var tilt_axis := _muzzle.global_basis.x.rotated(forward, around).normalized()
+	return forward.rotated(tilt_axis, angle)
 
 
 ## Drop the seated magazine out of the well, keeping its remaining rounds.
@@ -109,10 +150,6 @@ func rack_or_release() -> void:
 	else:
 		state.rack()
 	_slide_cycle = 1.0
-
-
-func _on_action_pressed(_pickable) -> void:
-	fire()
 
 
 func _on_magwell_picked_up(what: Node3D) -> void:
@@ -158,9 +195,8 @@ func _pressed_now(controller: XRController3D, action: String) -> bool:
 	return down and not was_down
 
 
-func _cast_shot() -> Dictionary:
+func _cast_shot(dir: Vector3) -> Dictionary:
 	var from := _muzzle.global_position
-	var dir := -_muzzle.global_basis.z.normalized()
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * data.max_range, hit_mask)
 	query.exclude = [get_rid()]
 	if _magazine and is_instance_valid(_magazine):
@@ -174,13 +210,13 @@ func _cast_shot() -> Dictionary:
 		"position": hit.position,
 		"normal": hit.normal,
 		"direction": dir,
-		"damage": data.damage,
+		"damage": data.damage / maxi(data.pellets, 1),
 		"weapon": self,
 	}
 	if collider.has_method("hit"):
 		collider.hit(info)
 	if collider is RigidBody3D and not collider.freeze:
-		collider.apply_impulse(dir * data.hit_impulse, hit.position - collider.global_position)
+		collider.apply_impulse(dir * data.hit_impulse / maxi(data.pellets, 1), hit.position - collider.global_position)
 	_add_impact_mark(collider as Node3D, hit.position, hit.normal)
 	return hit
 

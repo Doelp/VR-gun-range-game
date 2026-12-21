@@ -112,3 +112,60 @@ func test_rack_with_round_chambered_ejects_it() -> void:
 	_loaded()
 	assert_true(state.rack(), "live round ejected")
 	assert_eq(state.total_rounds(), 2)
+
+
+# --- fire modes and actions ---
+
+func test_auto_keeps_firing_while_held() -> void:
+	data.fire_mode = WeaponData.FireMode.AUTO
+	data.magazine_capacity = 30
+	_loaded(30)
+	assert_true(state.press_trigger())
+	var shots := 1
+	for i in 10:
+		shots += state.tick(0.1)
+	assert_eq(shots, 11)
+	state.release_trigger()
+	assert_eq(state.tick(0.1), 0, "stops when released")
+
+
+func test_semi_does_not_repeat_while_held() -> void:
+	_loaded()
+	state.press_trigger()
+	assert_eq(state.tick(0.5), 0)
+
+
+func test_burst_fires_burst_count_then_stops() -> void:
+	data.fire_mode = WeaponData.FireMode.BURST
+	data.burst_count = 3
+	data.magazine_capacity = 10
+	_loaded(10)
+	state.press_trigger()
+	state.release_trigger() # a burst completes even after release
+	var shots := 1
+	for i in 10:
+		shots += state.tick(0.1)
+	assert_eq(shots, 3)
+
+
+func test_burst_stops_when_empty() -> void:
+	data.fire_mode = WeaponData.FireMode.BURST
+	data.burst_count = 5
+	_loaded(2)
+	state.press_trigger()
+	var shots := 1
+	for i in 10:
+		shots += state.tick(0.1)
+	assert_eq(shots, 2)
+
+
+func test_manual_action_needs_rack_between_shots() -> void:
+	data.manual_action = true
+	_loaded(3)
+	assert_true(state.pull_trigger())
+	state.tick(1.0)
+	assert_false(state.pull_trigger(), "bolt not cycled")
+	assert_false(state.slide_locked)
+	assert_eq(state.magazine_rounds, 2, "next round still in the magazine")
+	state.rack()
+	assert_true(state.pull_trigger())

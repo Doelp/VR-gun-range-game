@@ -17,9 +17,27 @@ A personal sandbox shooting range for SteamVR, built in Godot 4.8 with OpenXR an
 | Pick up / hold | Grip (squeeze) |
 | Fire | Trigger on the hand holding the gun |
 | Drop magazine | A on the gun hand |
-| Rack slide / release slide stop | B on the gun hand |
+| Rack slide / release slide stop / cycle bolt or pump | B on the gun hand |
 | Load | Hold a magazine under the grip and let go |
 | Move / turn | Left stick / right stick |
+
+## Gun fabricator
+
+Turn around: behind you is a fabricator station. Point a hand at the screen (a laser appears), tap the description box, type on the virtual keyboard (or tap an example), and press **FABRICATE**. The gun and two magazines appear on the blue pad; magazines only fit the gun they were printed with. Every gun is saved and can be reprinted from the list.
+
+![Fabricator](docs/fabricator.png)
+
+Three backends, tried in this order in **Auto** mode (pick one explicitly with the Backend menu):
+
+| Backend | Needs | Cost |
+| --- | --- | --- |
+| Claude API | an API key from a [Claude Console](https://platform.claude.com) account in `ANTHROPIC_API_KEY` | about 2–6 cents per gun, billed to the Console account |
+| Claude Code | [Claude Code](https://code.claude.com) installed and logged in (e.g. with a Pro/Max subscription) | counts against that plan's usage limits |
+| Presets | nothing (offline keyword matching) | free |
+
+Optional settings (key, model, CLI path, default mode) go in `fabricator.cfg`; see [docs/fabricator.example.cfg](docs/fabricator.example.cfg).
+
+New guns can be pistols, SMGs, rifles, shotguns or sniper rifles, with semi/burst/auto fire, pump or bolt actions (press **B** after each shot), shotgun pellets, suppressors, scopes, red dots, drum or stick magazines, stocks, foregrips and colours. Long guns can be held with both hands.
 
 ## Development
 

@@ -14,7 +14,11 @@ var chambered: bool = false
 ## The slide is held back by the slide stop (after the last shot).
 var slide_locked: bool = false
 
+## The trigger is currently held (drives AUTO fire).
+var trigger_held: bool = false
+
 var _cooldown_left: float = 0.0
+var _burst_left: int = 0
 
 
 func _init(p_data: WeaponData) -> void:
@@ -61,23 +65,53 @@ func release_slide() -> void:
 	_feed()
 
 
-## Advance time for the fire-rate limit.
-func tick(delta: float) -> void:
+## Trigger goes down. Returns true if a shot fired immediately. In BURST
+## mode the remaining shots of the burst are fired by tick().
+func press_trigger() -> bool:
+	trigger_held = true
+	var fired := pull_trigger()
+	if fired and data.fire_mode == WeaponData.FireMode.BURST:
+		_burst_left = data.burst_count - 1
+	return fired
+
+
+## Trigger comes up. A burst already started still completes.
+func release_trigger() -> void:
+	trigger_held = false
+
+
+## Advance time. Returns the number of shots fired this step (0 or 1) by
+## AUTO fire or an ongoing burst.
+func tick(delta: float) -> int:
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
+	if _cooldown_left > 0.0:
+		return 0
+	if _burst_left > 0:
+		if pull_trigger():
+			_burst_left -= 1
+			return 1
+		_burst_left = 0 # ran dry mid-burst
+		return 0
+	if trigger_held and data.fire_mode == WeaponData.FireMode.AUTO and pull_trigger():
+		return 1
+	return 0
 
 
 func can_fire() -> bool:
 	return chambered and _cooldown_left <= 0.0
 
 
-## Trigger pull. Returns true if a shot was fired (false = dry fire or too
-## soon). Firing cycles the action: it feeds the next round, or locks the
-## slide back when the magazine is empty or missing.
+## Fire one round if possible, ignoring fire mode. Returns true if a shot was
+## fired (false = dry fire or too soon). A self-loading action then feeds the
+## next round, or locks the slide back when the magazine is empty or missing;
+## a manual action (bolt/pump) waits for rack().
 func pull_trigger() -> bool:
 	if not can_fire():
 		return false
 	chambered = false
 	_cooldown_left = data.fire_interval
+	if data.manual_action:
+		return true
 	_feed()
 	if not chambered and data.slide_locks_on_empty:
 		slide_locked = true

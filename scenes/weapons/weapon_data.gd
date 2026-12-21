@@ -2,10 +2,20 @@
 class_name WeaponData
 extends Resource
 
+enum FireMode { SEMI, BURST, AUTO }
+
 @export var display_name: String = "Weapon"
+@export var fire_mode: FireMode = FireMode.SEMI
+## Shots per trigger pull in BURST mode.
+@export var burst_count: int = 3
+## Bolt/pump action: no auto-cycling, rack after every shot.
+@export var manual_action: bool = false
+## Projectiles per shot (shotguns > 1) and their cone half-angle in degrees.
+@export var pellets: int = 1
+@export var spread_degrees: float = 0.0
 ## Rounds a full magazine holds.
 @export var magazine_capacity: int = 15
-## Minimum seconds between shots (semi-auto reset time).
+## Minimum seconds between shots (60 / rounds per minute).
 @export var fire_interval: float = 0.12
 ## If true the slide/bolt locks back after the last round is fired.
 @export var slide_locks_on_empty: bool = true

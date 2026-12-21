@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/hands/scenes/lowpoly/left_hand_low.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/hands/scenes/lowpoly/right_hand_low.tscn" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/functions/movement_direct.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/functions/movement_turn.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/player/player_body.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://addons/godot-xr-tools/functions/function_pointer.tscn" id="7"]
 
 [node name="XROrigin3D" type="XROrigin3D"]
 
@@ -25,6 +26,9 @@ pose = &"aim"
 [node name="MovementDirect" parent="LeftHand" instance=ExtResource("4")]
 strafe = true
 
+[node name="FunctionPointer" parent="LeftHand" instance=ExtResource("7")]
+show_laser = 2
+
 [node name="RightHand" type="XRController3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 1.1, -0.35)
 tracker = &"right_hand"
@@ -35,6 +39,9 @@ pose = &"aim"
 [node name="FunctionPickup" parent="RightHand" instance=ExtResource("3")]
 
 [node name="MovementTurn" parent="RightHand" instance=ExtResource("5")]
+
+[node name="FunctionPointer" parent="RightHand" instance=ExtResource("7")]
+show_laser = 2
 
 [node name="PlayerBody" parent="." instance=ExtResource("6")]
 head_behavior_mode = 2

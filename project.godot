@@ -9,6 +9,10 @@ config/name="VR Gun Range"
 run/main_scene="res://scenes/range/range.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[audio]
+
+driver/enable_input=true
+
 [autoload]
 
 XRToolsUserSettings="*res://addons/godot-xr-tools/user_settings/user_settings.gd"

@@ -31,6 +31,8 @@ const SAVE_DIR := "user://guns"
 var api_backend: FabricatorBackend
 var claude_code_backend: FabricatorBackend
 var preset_backend: FabricatorBackend
+## Speech-to-text front end (child node); its transcribers come from config.
+var voice: VoiceInput
 var busy: bool = false
 var status: String = ""
 var last_spec: GunSpec
@@ -40,13 +42,17 @@ var _printed: Array[Node3D] = []
 
 func _ready() -> void:
 	add_to_group("fabricator")
+	voice = VoiceInput.new()
+	voice.name = "VoiceInput"
+	voice.fabricator = self
+	add_child(voice)
 	if auto_configure:
 		configure_from_environment()
 	else:
 		api_backend = AnthropicApiBackend.new()
 		claude_code_backend = ClaudeCodeBackend.new()
 		preset_backend = PresetBackend.new()
-	_set_status("Ready. " + availability_summary())
+	_set_status("Ready. " + availability_summary() + ". Voice: " + voice.availability_summary())
 
 
 ## Read the API key, model and CLI path from env / user://fabricator.cfg / PATH.
@@ -62,11 +68,29 @@ func configure_from_environment() -> void:
 		path = ClaudeCodeBackend.find_claude()
 	claude_code_backend = ClaudeCodeBackend.new(path, str(cfg.get_value("claude_code", "model", "")))
 	preset_backend = PresetBackend.new()
+	configure_voice(cfg)
 	var mode_name := str(cfg.get_value("fabricator", "mode", "auto")).to_lower()
 	match mode_name:
 		"api": mode = Mode.API
 		"claude_code": mode = Mode.CLAUDE_CODE
 		"preset": mode = Mode.PRESET
+
+
+## [voice] section: whisper.cpp program + model, language, mic, auto-print.
+func configure_voice(cfg: ConfigFile) -> void:
+	var whisper := str(cfg.get_value("voice", "whisper_path", ""))
+	if whisper.is_empty():
+		whisper = ProcessRunner.find_program("whisper-cli")
+	var model := str(cfg.get_value("voice", "whisper_model", ""))
+	if model.is_empty():
+		model = WhisperCppTranscriber.find_model("user://whisper")
+	var language := str(cfg.get_value("voice", "language", "en"))
+	voice.transcribers = [WhisperCppTranscriber.new(whisper, model, language), WindowsSpeechTranscriber.new()]
+	voice.auto_fabricate = bool(cfg.get_value("voice", "auto_fabricate", true))
+	var device := str(cfg.get_value("voice", "input_device", ""))
+	if not device.is_empty() and not VoiceRecorder.use_input_device(device):
+		push_warning("Fabricator: no microphone named \"%s\"; using the default. Devices: %s"
+			% [device, AudioServer.get_input_device_list()])
 
 
 func backend_order() -> Array[FabricatorBackend]:

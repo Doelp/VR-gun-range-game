@@ -27,11 +27,22 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 34
 text = "GUN FABRICATOR"
 
-[node name="Description" type="LineEdit" parent="Margin/VBox"]
+[node name="DescriptionRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+
+[node name="Description" type="LineEdit" parent="Margin/VBox/DescriptionRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-placeholder_text = "Describe a gun, e.g. compact suppressed SMG with a drum mag"
+size_flags_horizontal = 3
+placeholder_text = "Describe a gun, or press TALK (or hold B) and say it"
+
+[node name="Talk" type="Button" parent="Margin/VBox/DescriptionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 56)
+layout_mode = 2
+tooltip_text = "Record a description (or hold B on an empty hand at the station)"
+text = "TALK"
 
 [node name="Examples" type="HBoxContainer" parent="Margin/VBox"]
 unique_name_in_owner = true

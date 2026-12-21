@@ -20,6 +20,7 @@ A personal sandbox shooting range for SteamVR, built in Godot 4.8 with OpenXR an
 | Rack slide / release slide stop / cycle bolt or pump | B on the gun hand |
 | Load | Hold a magazine under the grip and let go |
 | Move / turn | Left stick / right stick |
+| Talk to the fabricator | Hold B on an empty hand at the station |
 
 ## Gun fabricator
 
@@ -35,7 +36,18 @@ Three backends, tried in this order in **Auto** mode (pick one explicitly with t
 | Claude Code | [Claude Code](https://code.claude.com) installed and logged in (e.g. with a Pro/Max subscription) | counts against that plan's usage limits |
 | Presets | nothing (offline keyword matching) | free |
 
-Optional settings (key, model, CLI path, default mode) go in `fabricator.cfg`; see [docs/fabricator.example.cfg](docs/fabricator.example.cfg).
+Optional settings (key, model, CLI path, default mode, voice) go in `fabricator.cfg`; see [docs/fabricator.example.cfg](docs/fabricator.example.cfg).
+
+### Voice
+
+Press **TALK** on the screen (press again to stop), or hold **B** on an empty hand while standing at the station and let go when you're done. What you said appears in the description box and the gun prints straight away (set `auto_fabricate=false` to check the text first). Speech is recognised locally, never sent anywhere except as the gun description:
+
+| Recogniser | Setup |
+| --- | --- |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (preferred, accurate) | `whisper-cli.exe` on PATH (or `[voice] whisper_path`) and a model such as [`ggml-base.en.bin`](https://huggingface.co/ggerganov/whisper.cpp/tree/main) in the user data folder's `whisper/` subfolder (or `[voice] whisper_model`) |
+| Windows speech (fallback) | nothing; uses Windows' built-in dictation, less accurate |
+
+The game records the system default microphone; make the Index's mic the default recording device in Windows (SteamVR can switch it automatically), or name it in `[voice] input_device`.
 
 New guns can be pistols, SMGs, rifles, shotguns or sniper rifles, with semi/burst/auto fire, pump or bolt actions (press **B** after each shot), shotgun pellets, suppressors, scopes, red dots, drum or stick magazines, stocks, foregrips and colours. Long guns can be held with both hands.
 

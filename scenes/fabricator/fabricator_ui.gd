@@ -16,6 +16,7 @@ var fabricator: Fabricator
 @onready var _examples: HBoxContainer = %Examples
 @onready var _mode: OptionButton = %Mode
 @onready var _fabricate: Button = %Fabricate
+@onready var _talk: Button = %Talk
 @onready var _status: Label = %Status
 @onready var _saved: ItemList = %Saved
 @onready var _reprint: Button = %Reprint
@@ -33,6 +34,7 @@ func _ready() -> void:
 	for i in Fabricator.MODE_NAMES.size():
 		_mode.add_item(Fabricator.MODE_NAMES[i], i)
 	_fabricate.pressed.connect(_on_fabricate)
+	_talk.pressed.connect(func(): if fabricator: fabricator.voice.toggle())
 	_description.text_submitted.connect(func(_t): _on_fabricate())
 	_reprint.pressed.connect(_on_reprint)
 	_mode.item_selected.connect(func(i): if fabricator: fabricator.mode = i)
@@ -48,8 +50,16 @@ func _connect() -> void:
 	fabricator.status_changed.connect(func(t): _status.text = t)
 	fabricator.busy_changed.connect(func(b): _fabricate.disabled = b)
 	fabricator.saved_guns_changed.connect(_refresh_saved)
+	fabricator.voice.state_changed.connect(_on_voice_state)
+	fabricator.voice.transcribed.connect(func(t): _description.text = t)
 	_status.text = fabricator.status
 	_refresh_saved()
+
+
+func _on_voice_state(state: VoiceInput.State, message: String) -> void:
+	_status.text = message
+	_talk.text = ["TALK", "STOP", "..."][state]
+	_talk.disabled = state == VoiceInput.State.TRANSCRIBING
 
 
 func _on_fabricate() -> void:

@@ -28,17 +28,7 @@ func unavailable_reason() -> String:
 ## Locate the CLI on PATH. On Windows prefer claude.exe (native installer):
 ## an npm-installed claude.cmd can't be launched directly by OS.execute.
 static func find_claude() -> String:
-	var out: Array = []
-	var windows := OS.get_name() == "Windows"
-	var code := OS.execute("where" if windows else "which", ["claude"], out)
-	if code != 0 or out.is_empty():
-		return ""
-	var lines := str(out[0]).strip_edges().split("\n")
-	if windows:
-		for line in lines:
-			if line.strip_edges().to_lower().ends_with(".exe"):
-				return line.strip_edges()
-	return lines[0].strip_edges() if lines.size() > 0 else ""
+	return ProcessRunner.find_program("claude")
 
 
 func build_args(description: String) -> PackedStringArray:
@@ -58,14 +48,9 @@ func build_args(description: String) -> PackedStringArray:
 
 func generate(host: Node, description: String) -> Dictionary:
 	var args := build_args(description)
-	var output: Array = []
-	var thread := Thread.new()
-	thread.start(func(): return OS.execute(claude_path, args, output, true))
-	while thread.is_alive():
-		await host.get_tree().process_frame
-	var exit_code: int = thread.wait_to_finish()
-	var text := str(output[0]) if not output.is_empty() else ""
-	var parsed := parse_output(text)
+	var run: Dictionary = await ProcessRunner.run(host, claude_path, args)
+	var exit_code: int = run.exit_code
+	var parsed := parse_output(run.output)
 	if not parsed.ok and exit_code != 0:
 		parsed.error = "claude exited with %d: %s" % [exit_code, parsed.error]
 	return parsed

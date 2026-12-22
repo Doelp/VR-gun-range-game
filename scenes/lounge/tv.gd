@@ -1,15 +1,18 @@
 ## The lounge TV. Point at the screen and pull the trigger to turn the desktop
-## mirror on or off. Its picture faces local +Z.
+## mirror on or off, or talk to it (TvRemote). Its picture faces local +Z.
 class_name Television
 extends StaticBody3D
 
 const SCREEN := Vector2(3.2, 1.8)
-const IDLE_TEXT := "Point here and pull the trigger\nto watch your desktop"
+const IDLE_TEXT := "Point here and pull the trigger\nto watch your desktop.\nOr hold B and say \"search YouTube for...\""
 
 var stream: DesktopStream
+var remote: TvRemote
 
 var _material: StandardMaterial3D
 var _label: Label3D
+var _note: Label3D
+var _note_left := 0.0
 
 
 func _ready() -> void:
@@ -51,9 +54,21 @@ func _ready() -> void:
 	_label.position.z = 0.02
 	add_child(_label)
 
+	_note = Label3D.new()
+	_note.font_size = 56
+	_note.pixel_size = 0.0018
+	_note.outline_size = 16
+	_note.position = Vector3(0, -0.55, 0.03)
+	_note.render_priority = 2
+	_note.outline_render_priority = 1
+	add_child(_note)
+
 	stream = DesktopStream.new()
 	stream.status_changed.connect(_on_status)
 	add_child(stream)
+	remote = TvRemote.new()
+	remote.tv = self
+	add_child(remote)
 	_off()
 
 
@@ -81,6 +96,12 @@ func next_monitor() -> void:
 		toggle()
 
 
+## A message over the picture, gone after a few seconds unless it should stay.
+func say(text: String, brief := true) -> void:
+	_note.text = text
+	_note_left = 6.0 if brief else 45.0
+
+
 func pointer_event(event: XRToolsPointerEvent) -> void:
 	if event.event_type != XRToolsPointerEvent.Type.PRESSED:
 		return
@@ -102,7 +123,11 @@ func _on_status(text: String) -> void:
 		_material.albedo_color = Color(0.03, 0.03, 0.04)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _note_left > 0.0:
+		_note_left -= delta
+		if _note_left <= 0.0:
+			_note.text = ""
 	if stream.texture != null and _material.albedo_texture != stream.texture:
 		_material.albedo_texture = stream.texture
 		_material.albedo_color = Color.WHITE

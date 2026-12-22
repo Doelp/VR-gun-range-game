@@ -1,4 +1,4 @@
-## Voice input for the fabricator: record, transcribe, then put the text in
+## Voice input for the fabricator (the lounge TV has one too): record, transcribe, then put the text in
 ## the description (and, with auto_fabricate, print the gun straight away).
 ##
 ## Start/stop with the screen's TALK button, or push-to-talk: hold B on a hand
@@ -22,6 +22,10 @@ const WAV_PATH := "user://voice/last_utterance.wav"
 ## A hand must be this close (metres) to the station for push-to-talk.
 @export var push_to_talk_range: float = 2.0
 
+## Shown while recording.
+var hint := "Listening... describe the gun, then let go / press TALK again."
+## If set, decides which hands may push-to-talk, instead of the range check.
+var can_listen: Callable
 var state: State = State.IDLE
 var transcribers: Array[Transcriber] = []
 var fabricator: Fabricator
@@ -70,7 +74,7 @@ func start_listening() -> void:
 		add_child(recorder)
 	_elapsed = 0.0
 	recorder.start()
-	_set_state(State.RECORDING, "Listening... describe the gun, then let go / press TALK again.")
+	_set_state(State.RECORDING, hint)
 
 
 ## Async: stop recording and transcribe. Returns the text ("" on failure).
@@ -157,6 +161,8 @@ func _hand_is_free(controller: XRController3D) -> bool:
 
 
 func _near_station(controller: XRController3D) -> bool:
+	if can_listen.is_valid():
+		return can_listen.call(controller)
 	var station := fabricator as Node3D
 	return station == null or controller.global_position.distance_to(station.global_position) <= push_to_talk_range
 

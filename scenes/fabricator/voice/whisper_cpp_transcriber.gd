@@ -13,6 +13,7 @@ const VOCABULARY := "Gun fabricator. Pistol, SMG, rifle, shotgun, sniper, " \
 var whisper_path: String = ""
 var model_path: String = ""
 var language: String = "en"
+var vocabulary: String = VOCABULARY
 var threads: int = 4
 
 
@@ -43,7 +44,7 @@ func build_args(wav_path: String) -> PackedStringArray:
 		"-t", str(threads),
 		"-nt", # no timestamps
 		"-np", # no progress or log prints, just the text
-		"--prompt", VOCABULARY,
+		"--prompt", vocabulary,
 	])
 
 

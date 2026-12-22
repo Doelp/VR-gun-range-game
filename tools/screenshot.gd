@@ -1,7 +1,7 @@
 ## Render a desktop screenshot of the range (no headset needed).
 ## Needs a display + GPU driver; in a headless Linux box use Xvfb + Mesa:
 ##   xvfb-run -s "-screen 0 1600x900x24" godot --rendering-driver vulkan \
-##       res://tools/screenshot.tscn -- out=/abs/path/screenshot.png [view=fabricator]
+##       res://tools/screenshot.tscn -- out=/abs/path/screenshot.png [view=fabricator|console|scope]
 ## Default view: the pistol is placed in the right hand, aimed at the 5 m
 ## target, and fires a few real shots first, so this also exercises the firing
 ## path end to end. view=fabricator: the fabricator station with a gun printed
@@ -47,6 +47,21 @@ func _ready() -> void:
 		tree.quit()
 		return
 
+	if view == "console":
+		cam.look_at_from_position(Vector3(-0.3, 1.65, 0.1), Vector3(0.85, 1.4, -0.45))
+		for i in 30:
+			await tree.physics_frame
+		await _save(root, out)
+		print("saved %s" % out)
+		tree.quit()
+		return
+	if view == "scope":
+		await _scope_view(range_scene, cam)
+		await _save(root, out)
+		print("saved %s" % out)
+		tree.quit()
+		return
+
 	var pistol: Weapon = range_scene.get_node("Pistol")
 	var mag: Magazine = range_scene.get_node("Magazine1")
 	var target: Node3D = range_scene.get_node("Target5m")
@@ -64,6 +79,27 @@ func _ready() -> void:
 	await _save(root, out)
 	print("saved %s; target score %d over %d shots" % [out, target.total_score, target.shots])
 	tree.quit()
+
+
+## A scoped rifle held at the long lane, looking through the glass.
+func _scope_view(range_scene: Node3D, cam: Camera3D) -> void:
+	var gun := GunBuilder.build(GunSpec.from_dict({"name": "Longshot", "archetype": "sniper",
+		"action": "manual", "sight": "scope", "stock": "fixed"}))
+	gun.freeze = true
+	range_scene.add_child(gun)
+	gun.global_position = Vector3(RangeDirector.LONG_LANE_X - 1.0, 1.5, -0.5)
+	gun.look_at(gun.global_position + Vector3(0, 0, -100))
+	var view: ScopeView = gun.get_node("Model/ScopeView")
+	await get_tree().physics_frame
+	view.set_process(false) # nobody is holding it: drive the scope by hand
+	view._viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view._camera.global_transform = Transform3D(view.global_basis, view.to_global(view.objective_offset))
+	var eye := view.global_position + view.global_basis.z * 0.09
+	cam.fov = 40
+	cam.near = 0.01
+	cam.look_at_from_position(eye, view.global_position)
+	for i in 20:
+		await get_tree().physics_frame
 
 
 func _fabricator_view(range_scene: Node3D, cam: Camera3D) -> void:

@@ -208,6 +208,24 @@ func to_weapon_data() -> WeaponData:
 			data.recoil_angle = 0.25
 			data.haptic_amplitude = 1.0
 	data.recoil_recover_time = 0.08 if fire_mode == "auto" else 0.12
+
+	# ballistics: longer barrels give a little more speed
+	var base_speed: float = {"pistol": 360.0, "smg": 400.0, "rifle": 880.0, "shotgun": 400.0, "sniper": 850.0}[archetype]
+	var nominal: float = ARCHETYPE_DEFAULTS[archetype].get("barrel_length_cm", barrel_length_cm)
+	data.muzzle_velocity = base_speed * clampf(1.0 + (barrel_length_cm - nominal) / 200.0, 0.85, 1.15)
+	data.drag = {"pistol": 0.0018, "smg": 0.0017, "rifle": 0.0008, "shotgun": 0.007, "sniper": 0.0005}[archetype]
+	data.zero_distance = 100.0 if sight == "scope" else 25.0
+	data.sight_height = {"iron": 0.03, "red_dot": 0.05, "scope": 0.055}.get(sight, 0.03)
+
+	# recoil pattern: the class of gun sets its shape, `recoil` its strength
+	var strength: float = {"light": 0.6, "medium": 1.0, "heavy": 1.8}[recoil]
+	data.muzzle_climb = strength * {"pistol": 0.014, "smg": 0.008, "rifle": 0.010, "shotgun": 0.045, "sniper": 0.05}[archetype]
+	data.side_kick = data.muzzle_climb * (0.6 if fire_mode == "auto" else 0.25)
+	data.climb_recovery = 0.1 if archetype in ["pistol", "smg"] else 0.07
+	data.haptic_pulses = 3 if archetype in ["shotgun", "sniper"] else 1
+	data.haptic_duration = 0.09 if archetype in ["shotgun", "sniper"] else 0.05
+	data.shotgun_shells = archetype == "shotgun"
+	data.pump_action = archetype == "shotgun" and action == "manual"
 	return data
 
 

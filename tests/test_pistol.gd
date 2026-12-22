@@ -47,6 +47,8 @@ func test_shot_hits_target() -> void:
 	_load_pistol()
 	pistol.rack_or_release()
 	assert_true(pistol.fire())
+	assert_eq(target.shots, 0, "the bullet takes time to get there")
+	await wait_physics_frames(10)
 	assert_eq(target.shots, 1)
 	assert_gt(target.last_points, 0)
 
@@ -68,3 +70,14 @@ func test_grabbing_magazine_out_by_hand_counts_as_eject() -> void:
 	await wait_physics_frames(1)
 	assert_false(pistol.state.has_magazine())
 	assert_eq(mag.rounds, 10)
+
+
+func test_muzzle_flash_is_off_until_a_shot() -> void:
+	var flash: OmniLight3D = pistol.get_node("Muzzle/MuzzleFlash")
+	assert_false(flash.visible)
+	_load_pistol()
+	pistol.rack_or_release()
+	pistol.fire()
+	assert_true(flash.visible)
+	await wait_seconds(0.2)
+	assert_false(flash.visible)

@@ -17,10 +17,27 @@ A personal sandbox shooting range for SteamVR, built in Godot 4.8 with OpenXR an
 | Pick up / hold | Grip (squeeze) |
 | Fire | Trigger on the hand holding the gun |
 | Drop magazine | A on the gun hand |
-| Rack slide / release slide stop / cycle bolt or pump | B on the gun hand |
+| Rack / release slide / cycle bolt | Grip the slide or charging handle with your free hand, pull back and let go (or B on the gun hand) |
+| Pump a shotgun | Hold the handguard with your second hand, slide it back and forward (or B) |
 | Load | Hold a magazine under the grip and let go |
-| Move / turn | Left stick / right stick |
+| Move / turn | Left stick / right stick (swappable) |
+| Teleport (if turned on) | Click and hold the move stick, aim, release |
 | Talk to the fabricator | Hold B on an empty hand at the station |
+
+## The range
+
+The console on the right divider has three tabs:
+
+- **Range:** drills (plate rack, pop-ups, shoot house), jump to the long range or shoot house, move the lane target from 5 to 100 m, make it slide side to side, reset cans and targets.
+- **Settings:** snap or smooth turning, teleport, walking speed, left-handed sticks, seated height boost, vibration, and whether B may rack. Saved between sessions.
+- **Debug:** frame rate, headset refresh, which AI and voice backends work, recent errors, and buttons that nudge the held gun's position in your hand (saved per kind of gun).
+
+The scoreboard on the left divider shows shots, hits, points, group size and drill times. Bullets take time to arrive and drop with distance: iron and red-dot sights are zeroed at 25 m, scopes at 100 m. Long-range targets stand at 50, 100, 200 and 300 m.
+
+![Console](docs/console.png)
+![Scope](docs/scope.png)
+
+In the shoot house, green targets are friendlies: each one you hit adds 5 seconds.
 
 ## Gun fabricator
 
@@ -50,6 +67,10 @@ Press **TALK** on the screen (press again to stop), or hold **B** on an empty ha
 The game records the system default microphone; make the Index's mic the default recording device in Windows (SteamVR can switch it automatically), or name it in `[voice] input_device`.
 
 New guns can be pistols, SMGs, rifles, shotguns or sniper rifles, with semi/burst/auto fire, pump or bolt actions (press **B** after each shot), shotgun pellets, suppressors, scopes, red dots, drum or stick magazines, stocks, foregrips and colours. Long guns can be held with both hands.
+
+## Windows build
+
+GitHub Actions runs the tests on every push and builds `VRGunRange.exe`: open the latest run under the repository's **Actions** tab and download the `VRGunRange-windows` artifact. Start SteamVR, then run the exe (you can add it to Steam as a non-Steam game). To build locally, install Godot's export templates and use the "Windows" preset.
 
 ## Development
 

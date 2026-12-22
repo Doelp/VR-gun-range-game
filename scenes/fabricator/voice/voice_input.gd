@@ -109,7 +109,7 @@ func process_samples(samples: PackedFloat32Array) -> String:
 			text = result.text
 			break
 		problems.append("%s: %s" % [t.display_name, result.error])
-		push_warning("VoiceInput: %s failed: %s" % [t.display_name, result.error])
+		Diagnostics.report("VoiceInput: %s failed: %s" % [t.display_name, result.error])
 	if text.is_empty():
 		_set_state(State.IDLE, "Didn't catch that. " + " | ".join(problems))
 		return ""

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A personal sandbox gun range for SteamVR, played on a **Valve Index**. Current state: one range scene, a hand-made pistol, ring targets, knock-over cans, and a **gun fabricator** station where guns are generated from a text description (Claude API, Claude Code CLI, or offline presets). Update this file as the project grows.
+A personal sandbox gun range for SteamVR, played on a **Valve Index**. Current state: a range scene (lane, plate rack, pop-ups, 300 m lane, shoot house, drills, scoreboard), a console with range/settings/debug tabs, a hand-made pistol, and a **gun fabricator** station where guns are generated from a text description (Claude API, Claude Code CLI, or offline presets). Update this file as the project grows.
 
 ## Stack (decided)
 
@@ -26,7 +26,7 @@ godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/test_weapon_state
 python3 tools/make_sfx.py                                                    # regenerate placeholder WAVs in assets/audio/
 # Desktop screenshot without a headset (needs Xvfb + mesa-vulkan-drivers in a headless box):
 xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vulkan --resolution 1600x900 res://tools/screenshot.tscn -- out=$PWD/docs/screenshot.png
-# ...same with `view=fabricator` and out=$PWD/docs/fabricator.png for the fabricator station
+# ...views: fabricator, console, scope (e.g. view=scope out=$PWD/docs/scope.png)
 ```
 
 - VR itself can only be tested on the user's machine with SteamVR running; the cloud container has no headset. Keep game logic (ammo, chambering, scoring) in plain scripts GUT can exercise headlessly, separate from XR nodes.
@@ -49,10 +49,11 @@ xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vu
 - Weapons are split in three layers:
   - `WeaponData` (`weapon_data.gd`): a `Resource` of tuning values; each gun has a `.tres` (e.g. `pistol/pistol_data.tres`).
   - `WeaponState` (`weapon_state.gd`): pure `RefCounted` mechanics (magazine count, chamber, slide lock, fire-rate cooldown, SEMI/BURST/AUTO via `press_trigger`/`release_trigger`/`tick`, manual bolt/pump actions). No nodes, so it is fully unit-tested.
-  - `Weapon` (`weapon.gd`, extends `XRToolsPickable`, `@tool`): reads the holding controller's buttons, hitscans from the `Muzzle` marker along -Z, applies impulse to rigid bodies, recoil, haptics and sound. Shotguns cast `pellets` rays inside `spread_degrees`. It expects child nodes named `Model`, `Model/Slide`, `Muzzle`, `MagWell`, plus optional audio/flash nodes (see the header comment).
+  - `Weapon` (`weapon.gd`, extends `XRToolsPickable`, `@tool`): reads the holding controller's buttons, launches `Bullet`s from the `Muzzle` marker along -Z (not hitscan: tests must await physics frames before checking hits), applies impulse to rigid bodies, recoil, haptics and sound. Shotguns cast `pellets` rays inside `spread_degrees`. It expects child nodes named `Model`, `Model/Slide`, `Muzzle`, `MagWell`, plus optional audio/flash nodes (see the header comment).
+- `Ballistics` (pure: gravity + quadratic drag, zero angle), `Bullet`, `Effects` (bullet holes in group `bullet_holes`, casings, smoke, one-shot sounds, the echo bus), `RackGesture` (pure) + `ManualAction` (free hand works the slide/handle; support hand pumps; it disables that hand's `FunctionPickup` while near the handle), `ScopeView` (SubViewport magnifier, renders only while held). Don't bind `SceneTreeTimer`s to nodes that may be freed; use the node's `create_tween()`.
 - Magazines (`Magazine`, `magazine.gd`) are pickables in a group the gun's `MagWell` (`XRToolsSnapZone`) names in `snap_require`: `pistol_magazine` for the hand-made pistol, `mag_<spec id>` for fabricated guns, so magazines only fit their own gun. While a magazine is seated, `WeaponState` owns the round count, and it is written back to the `Magazine` on eject. A hand pulling the magazine out is detected by polling the snap zone.
 - Scripts that extend XR Tools classes must be `@tool` (the base classes are, and XR Tools' editor code calls methods on them), and must guard runtime logic with `Engine.is_editor_hint()`.
-- Targets: anything with a `hit(info: Dictionary)` method gets called by a shot (`position`, `normal`, `direction`, `damage`, `weapon`). `RangeTarget` scores rings from the hit position in its local XY plane (`score_for_offset` is static and tested).
+- Targets: anything with a `hit(info: Dictionary)` method gets called by a bullet (`position`, `normal`, `direction`, `damage`, `weapon`) and returns the points scored. Nodes in group `shot_listeners` get `on_shot_fired` / `on_shot_impact`. `PopTarget` is the fall-over kind (plates, pop-ups, friendlies). `RangeTarget` scores rings from the hit position in its local XY plane (`score_for_offset` is static and tested).
 - Physics layers (named in `project.godot`) follow XR Tools: 1 static world, 2 dynamic world (cans), 3 pickables, 17 held objects, 18 hands, 19 grab handles, 20 player body. Shots use `Weapon.hit_mask` (layers 1–3).
 - Fabricator pipeline (`scenes/fabricator/`):
   - `GunSpec`: the gun as data. `json_schema()` is what the AI must return (every field required, no extras, as structured outputs need); `from_dict()` treats input as untrusted: it fills archetype defaults, falls back on unknown enum values, and clamps every number (`RANGES`). `to_weapon_data()` maps it onto `WeaponData`. Add a field in all four places (vars, schema, `from_dict`, `to_dict`).
@@ -63,5 +64,9 @@ xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vu
     - `PresetBackend`: offline keyword matcher; always available, so AUTO mode never fails outright.
   - `Fabricator`: AUTO tries API → Claude Code → presets, skipping unavailable ones and falling through failures (the status line lists what was skipped). Saves every spec as JSON in `user://guns/` and reprints from there; a new print removes earlier prints nobody picked up. Config: `docs/fabricator.example.cfg`.
   - Voice (`voice/`): `VoiceInput` (child of `Fabricator`) records via `VoiceRecorder` (muted `VoiceRecord` bus + `AudioEffectRecord`; mic open only while recording; needs `audio/driver/enable_input`), converts with `WavUtil` to 16 kHz mono 16-bit WAV in `user://voice/`, then tries `Transcriber`s in order: `WhisperCppTranscriber` (`whisper-cli -nt -np --prompt <gun vocabulary>`), `WindowsSpeechTranscriber` (Windows PowerShell 5.1 + System.Speech, script passed with `-EncodedCommand` so no quoting issues). Text goes to the description and, with `auto_fabricate`, straight to `fabricate()`. Push-to-talk: B on a controller holding nothing, within `push_to_talk_range` of the station. `process_samples()` is the mic-free entry point tests use. `ProcessRunner` is the shared threaded `OS.execute` / PATH lookup.
-- Planned: modelled parts to replace primitives; world-space scoreboard UI; hand-pose tuning per gun.
+- Range (`scenes/range/`): `RangeDirector` builds the extra areas in code, moves the lane target, runs drills and the scoreboard; rules live in the pure `Drill` and `RangeStats`.
+- `scenes/settings/`: `GameSettings` (user://settings.cfg; add new settings to `SPEC`), `GripOffsets` (per gun kind), `Diagnostics` (use `Diagnostics.report` for problems the player should see). `PlayerRig` applies settings to `player.tscn`; the seated boost is a "stilt" collision shape under `PlayerBody` (moving the XR origin directly gets undone by XR Tools).
+- `scenes/console/`: the in-world console UI, built in code, finds the game through groups (`range_director`, `fabricator`, `weapons`, `player_rig`).
+- CI (`.github/workflows/ci.yml`) runs GUT and exports the Windows preset in `export_presets.cfg` (committed; no secrets in it).
+- Planned: modelled parts to replace primitives; hand-pose tuning per gun.
 - Keep everything in text formats (`.tscn`, `.tres`, `.gd`) so scenes stay diffable; `.godot/` is git-ignored.

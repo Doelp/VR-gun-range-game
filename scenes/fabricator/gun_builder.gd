@@ -14,6 +14,8 @@ const GRAB_RIGHT := preload("res://addons/godot-xr-tools/objects/grab_points/gra
 const SHOT_SOUND := preload("res://assets/audio/pistol_shot.wav")
 const DRY_SOUND := preload("res://assets/audio/dry_fire.wav")
 const MAG_SOUND := preload("res://assets/audio/mag_in.wav")
+const SUPPRESSED_SOUND := preload("res://assets/audio/suppressed_shot.wav")
+const BIG_SOUND := preload("res://assets/audio/heavy_shot.wav")
 
 const GRIP_RAKE := 0.26 # rad, ~15 degrees
 
@@ -112,6 +114,12 @@ static func build(spec: GunSpec) -> Weapon:
 			_cylinder(model, "Scope", 0.018, scope_len, Vector3(0, top_y + 0.035, rear_z - length * 0.45), metal_mat)
 			_box(model, "ScopeRingFront", Vector3(0.01, 0.03, 0.012), Vector3(0, top_y + 0.015, rear_z - length * 0.45 - scope_len * 0.3), metal_mat)
 			_box(model, "ScopeRingRear", Vector3(0.01, 0.03, 0.012), Vector3(0, top_y + 0.015, rear_z - length * 0.45 + scope_len * 0.3), metal_mat)
+			var view := ScopeView.new()
+			view.name = "ScopeView"
+			view.magnification = 6.0 if spec.archetype == "sniper" else 3.0
+			view.position = Vector3(0, top_y + 0.035, rear_z - length * 0.45 + scope_len / 2 + 0.002)
+			view.objective_offset = Vector3(0, 0, -scope_len - 0.02)
+			model.add_child(view)
 
 	slide.name = "Slide" # Weapon looks it up by this path
 
@@ -159,9 +167,15 @@ static func build(spec: GunSpec) -> Weapon:
 		gun.add_child(_grab(GRAB_LEFT, Vector3(0, bore_y - 0.04, front_z - barrel * 0.3)))
 
 	# --- audio ---
-	var shot := _audio(gun, "ShotAudio", SHOT_SOUND)
-	shot.pitch_scale = PITCH[spec.archetype] * (1.6 if spec.suppressor else 1.0)
-	shot.volume_db = -14.0 if spec.suppressor else 0.0
+	var sound: AudioStream = SHOT_SOUND
+	if spec.suppressor:
+		sound = SUPPRESSED_SOUND
+	elif spec.archetype in ["shotgun", "sniper", "rifle"]:
+		sound = BIG_SOUND
+	var shot := _audio(gun, "ShotAudio", sound)
+	shot.pitch_scale = PITCH[spec.archetype]
+	shot.volume_db = -8.0 if spec.suppressor else 0.0
+	shot.unit_size = 4.0 if spec.suppressor else 20.0
 	_audio(gun, "DryFireAudio", DRY_SOUND)
 	_audio(gun, "MagAudio", MAG_SOUND)
 	return gun

@@ -1,0 +1,314 @@
+## Runs the range beyond the basic lane: builds the steel rack, pop-ups, long
+## lane and shoot house, moves the lane target, resets things, runs drills and
+## keeps the scoreboard.
+class_name RangeDirector
+extends Node3D
+
+signal updated
+
+const BUZZER := preload("res://assets/audio/buzzer.wav")
+const TARGET_SCENE := preload("res://scenes/targets/target.tscn")
+const MIN_DISTANCE := 5.0
+const MAX_DISTANCE := 100.0
+const LONG_LANE_X := -16.0
+const HOUSE_X := 17.0
+const PLACES := {
+	"Firing line": Vector3(0, 0, 0),
+	"Long range": Vector3(LONG_LANE_X, 0, 0),
+	"Shoot house": Vector3(HOUSE_X, 0, 3),
+}
+const BEST_PATH := "user://drill_best.cfg"
+
+## The adjustable lane target and the knock-over cans (in the range scene).
+@export var lane_target: Node3D
+@export var cans: Array[RigidBody3D] = []
+
+var stats := RangeStats.new()
+var drill := Drill.new()
+var plates: Array[PopTarget] = []
+var popups: Array[PopTarget] = []
+var house: Array[PopTarget] = []
+var long_targets: Array[RangeTarget] = []
+var mover: TargetMover
+var best_path := BEST_PATH
+
+var _can_homes: Array[Transform3D] = []
+var _board: Label3D
+var _raised: PopTarget
+
+
+func _ready() -> void:
+	add_to_group("range_director")
+	add_to_group("shot_listeners")
+	for can in cans:
+		_can_homes.append(can.global_transform)
+	_build_plates()
+	_build_popups()
+	_build_long_lane()
+	_build_house()
+	_build_board()
+	if lane_target:
+		mover = TargetMover.new()
+		lane_target.add_child(mover)
+	_refresh()
+
+
+func lane_distance() -> float:
+	return -lane_target.position.z if lane_target else 0.0
+
+
+func set_lane_distance(metres: float) -> void:
+	if lane_target == null:
+		return
+	var moving := mover.active
+	mover.stop()
+	lane_target.position = Vector3(0, lane_target.position.y, -clampf(metres, MIN_DISTANCE, MAX_DISTANCE))
+	if moving:
+		mover.start()
+	_refresh()
+
+
+func set_moving(on: bool) -> void:
+	if mover:
+		if on:
+			mover.start()
+		else:
+			mover.stop()
+
+
+func reset_cans() -> void:
+	for i in cans.size():
+		var can := cans[i]
+		can.linear_velocity = Vector3.ZERO
+		can.angular_velocity = Vector3.ZERO
+		PhysicsServer3D.body_set_state(can.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, _can_homes[i])
+		can.global_transform = _can_homes[i]
+		Effects.clear_holes(can)
+
+
+## Stand everything back up, wipe holes and zero the scoreboard.
+func reset_all() -> void:
+	drill.stop()
+	stats.reset()
+	for t in plates + house:
+		t.set_up(true)
+		Effects.clear_holes(t)
+	for t in popups:
+		t.set_up(false)
+	for t in find_children("*", "RangeTarget", false, false):
+		t.reset()
+	if lane_target:
+		lane_target.reset()
+	reset_cans()
+	_refresh()
+
+
+func start_drill(kind: Drill.Kind, delay := -1.0) -> void:
+	for t in plates + house:
+		t.set_up(true)
+	for t in popups:
+		t.set_up(false)
+	var count := plates.size() if kind == Drill.Kind.PLATES else \
+		house.filter(func(t): return not t.no_shoot).size()
+	drill.start(kind, count, delay if delay >= 0.0 else randf_range(1.5, 3.5))
+	if kind == Drill.Kind.HOUSE:
+		go_to("Shoot house")
+	elif kind == Drill.Kind.PLATES or kind == Drill.Kind.POPUP:
+		go_to("Firing line")
+	_refresh()
+
+
+func stop_drill() -> void:
+	drill.stop()
+	for t in popups:
+		t.set_up(false)
+	_refresh()
+
+
+func go_to(place: String) -> void:
+	var rig := get_tree().get_first_node_in_group("player_rig") as Node3D
+	if rig == null or not PLACES.has(place):
+		return
+	var body := rig.get_node_or_null("PlayerBody") as XRToolsPlayerBody
+	if body:
+		body.teleport(Transform3D(Basis.IDENTITY, PLACES[place]))
+		body.velocity = Vector3.ZERO
+
+
+func best_time(kind: Drill.Kind) -> float:
+	var cfg := ConfigFile.new()
+	cfg.load(best_path)
+	return float(cfg.get_value("best", Drill.NAMES[kind], 0.0))
+
+
+func on_shot_fired(_weapon: Weapon, shot_id: int) -> void:
+	stats.shot_fired(shot_id)
+	_refresh()
+
+
+func on_shot_impact(_weapon: Weapon, shot_id: int, collider: Object, position: Vector3, points: int) -> void:
+	if collider is RangeTarget or collider is PopTarget:
+		stats.target_hit(shot_id, collider.get_instance_id(), position, points)
+		_refresh()
+
+
+func _process(delta: float) -> void:
+	if drill.state == Drill.State.IDLE or drill.state == Drill.State.DONE:
+		return
+	_act(drill.tick(delta))
+	_refresh()
+
+
+func _act(event: String) -> void:
+	match event:
+		"go":
+			Effects.play_at(self, BUZZER, _listener_position())
+		"raise":
+			_raised = popups[randi() % popups.size()]
+			_raised.set_up(true)
+		"drop":
+			if _raised:
+				_raised.set_up(false)
+		"done":
+			if _raised:
+				_raised.set_up(false)
+			_record_best()
+
+
+func _on_knocked_down(target: PopTarget) -> void:
+	_act(drill.target_down(target.no_shoot))
+	_refresh()
+
+
+func _record_best() -> void:
+	if drill.kind == Drill.Kind.POPUP or drill.targets_left > 0:
+		return
+	var best := best_time(drill.kind)
+	if best == 0.0 or drill.score_time() < best:
+		var cfg := ConfigFile.new()
+		cfg.load(best_path)
+		cfg.set_value("best", Drill.NAMES[drill.kind], drill.score_time())
+		cfg.save(best_path)
+
+
+func board_text() -> String:
+	var lines := [drill.summary()]
+	if drill.kind != Drill.Kind.POPUP and best_time(drill.kind) > 0.0:
+		lines.append("Best %s: %.2f s" % [Drill.NAMES[drill.kind], best_time(drill.kind)])
+	lines.append("")
+	lines.append(stats.report())
+	return "\n".join(lines)
+
+
+func _refresh() -> void:
+	if _board:
+		_board.text = board_text()
+	updated.emit()
+
+
+func _listener_position() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	return camera.global_position if camera else global_position
+
+
+# --- construction -----------------------------------------------------------
+
+func _add_pop(list: Array[PopTarget], target: PopTarget, pos: Vector3) -> PopTarget:
+	target.position = pos
+	target.knocked_down.connect(_on_knocked_down)
+	add_child(target)
+	list.append(target)
+	return target
+
+
+func _build_plates() -> void:
+	_box(Vector3(2.2, 0.08, 0.08), Vector3(3.5, 0.96, -10), Color(0.2, 0.2, 0.22))
+	for i in 5:
+		_add_pop(plates, PopTarget.create(Vector2(0.2, 0.2), Color(0.9, 0.9, 0.88), true),
+			Vector3(2.7 + 0.4 * i, 1.0, -10))
+
+
+func _build_popups() -> void:
+	for pos in [Vector3(-2.2, 0, -8), Vector3(-0.8, 0, -13), Vector3(0.9, 0, -9),
+			Vector3(2.4, 0, -14), Vector3(-3.5, 0, -18), Vector3(3.8, 0, -20)]:
+		_box(Vector3(0.1, 0.9, 0.1), pos + Vector3(0, 0.45, -0.06), Color(0.3, 0.22, 0.14))
+		var t := _add_pop(popups, PopTarget.create(Vector2(0.35, 0.55), Color(0.9, 0.55, 0.15)), pos + Vector3(0, 0.9, 0))
+		t.set_up(false, false)
+
+
+func _build_long_lane() -> void:
+	_box(Vector3(12, 0.2, 340), Vector3(LONG_LANE_X, -0.1, -160), Color(0.4, 0.42, 0.3))
+	_box(Vector3(14, 8, 3), Vector3(LONG_LANE_X, 4, -320), Color(0.45, 0.34, 0.24))
+	_box(Vector3(1.6, 0.06, 0.6), Vector3(LONG_LANE_X, 0.9, -0.85), Color(0.5, 0.36, 0.22))
+	var x := -3.0
+	for d in [50, 100, 200, 300]:
+		var t: RangeTarget = TARGET_SCENE.instantiate()
+		t.position = Vector3(LONG_LANE_X + x, 1.6, -d)
+		add_child(t)
+		# farther targets are bigger so they can be seen at all
+		var factor: float = 1.0 + d / 80.0
+		t.scale = Vector3(factor, factor, 1.0)
+		long_targets.append(t)
+		var sign := Label3D.new()
+		sign.text = "%d m" % d
+		sign.pixel_size = 0.004 * factor
+		sign.font_size = 96
+		sign.position = Vector3(LONG_LANE_X + x, 1.6 + 0.4 * factor, -d)
+		add_child(sign)
+		x += 2.0
+
+
+## A short course: walk in from +Z and clear three rooms. Green-shirted
+## targets are friendlies.
+func _build_house() -> void:
+	var wall := Color(0.55, 0.52, 0.45)
+	_box(Vector3(8, 0.2, 18), Vector3(HOUSE_X, -0.1, -5), Color(0.35, 0.33, 0.3))
+	for side in [-4.0, 4.0]:
+		_box(Vector3(0.15, 2.4, 18), Vector3(HOUSE_X + side, 1.2, -5), wall)
+	_box(Vector3(8, 2.4, 0.15), Vector3(HOUSE_X, 1.2, -14), wall)
+	# inner walls with a doorway, alternating sides
+	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X - 1.2, 1.2, -1), wall)
+	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X + 1.2, 1.2, -7), wall)
+	var foes := [Vector3(2.8, 0.9, -0.2), Vector3(-2.8, 0.9, -4), Vector3(1.0, 0.9, -6.4),
+		Vector3(2.6, 0.9, -10), Vector3(-2.0, 0.9, -13), Vector3(3.0, 0.9, -13.2)]
+	var friends := [Vector3(1.0, 0.9, -4.5), Vector3(-0.3, 0.9, -12)]
+	for p in foes:
+		_add_pop(house, PopTarget.create(Vector2(0.4, 0.7), Color(0.75, 0.2, 0.15)), p + Vector3(HOUSE_X, 0, 0))
+	for p in friends:
+		var t := PopTarget.create(Vector2(0.4, 0.7), Color(0.15, 0.6, 0.25))
+		t.no_shoot = true
+		_add_pop(house, t, p + Vector3(HOUSE_X, 0, 0))
+	for t in house:
+		_box(Vector3(0.08, 0.9, 0.08), t.position + Vector3(0, -0.45, -0.05), Color(0.3, 0.22, 0.14))
+
+
+func _build_board() -> void:
+	_board = Label3D.new()
+	_board.name = "Scoreboard"
+	_board.font_size = 48
+	_board.pixel_size = 0.0006
+	_board.outline_size = 8
+	_board.position = Vector3(-0.83, 1.5, -0.6)
+	_board.rotation.y = PI / 2
+	add_child(_board)
+
+
+func _box(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.95
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.add_child(mi)
+	body.add_child(cs)
+	add_child(body)
+	return body

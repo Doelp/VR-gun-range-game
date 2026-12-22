@@ -29,13 +29,15 @@ func _ready() -> void:
 	_update_label()
 
 
-func hit(info: Dictionary) -> void:
+## Returns the points scored.
+func hit(info: Dictionary) -> int:
 	var local := to_local(info.position)
 	last_points = score_for_offset(Vector2(local.x, local.y), radius, rings)
 	shots += 1
 	total_score += last_points
 	_update_label()
 	scored.emit(last_points, total_score)
+	return last_points
 
 
 func reset() -> void:
@@ -43,6 +45,8 @@ func reset() -> void:
 	shots = 0
 	last_points = 0
 	_update_label()
+	if is_inside_tree():
+		Effects.clear_holes(self)
 
 
 func _update_label() -> void:

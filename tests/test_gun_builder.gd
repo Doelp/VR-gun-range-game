@@ -36,6 +36,7 @@ func test_every_archetype_builds_and_hits() -> void:
 		for n in ["Model", "Model/Slide", "Muzzle", "MagWell", "ShotAudio", "GrabPointHandRight", "GrabPointHandLeft"]:
 			assert_not_null(gun.get_node_or_null(n), "%s has %s" % [archetype, n])
 		assert_true(gun.fire(), archetype + " fires")
+		await wait_physics_frames(10)
 		assert_gt(target.shots, 0, archetype + " hits the target")
 		gun.eject_magazine()
 
@@ -73,6 +74,7 @@ func test_shotgun_fires_pellets() -> void:
 	var built: Array = await _build({"archetype": "shotgun", "pellets": 8, "spread_degrees": 1.0})
 	var gun: Weapon = built[1]
 	assert_true(gun.fire())
+	await wait_physics_frames(10)
 	assert_eq(gun.last_hits.size(), 8)
 	assert_eq(target.shots, 8)
 	assert_false(gun.fire(), "pump must be racked")

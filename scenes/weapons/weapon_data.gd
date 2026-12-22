@@ -31,3 +31,19 @@ enum FireMode { SEMI, BURST, AUTO }
 ## Controller haptic pulse on each shot.
 @export var haptic_amplitude: float = 0.8
 @export var haptic_duration: float = 0.06
+## Hitscan is gone: bullets fly. Speed (m/s) and drag (1/m, times speed squared).
+@export var muzzle_velocity: float = 370.0
+@export var drag: float = 0.0015
+## Distance (m) the sights are zeroed for, and their height above the bore.
+@export var zero_distance: float = 25.0
+@export var sight_height: float = 0.03
+## Recoil pattern: muzzle climb and random sideways kick per shot (rad), and
+## how fast (rad/s) the gun settles again. Sustained fire walks upward.
+@export var muzzle_climb: float = 0.012
+@export var side_kick: float = 0.004
+@export var climb_recovery: float = 0.09
+## Extra haptic pulses after each shot (a heavy thud for big bores).
+@export var haptic_pulses: int = 1
+## Worked by sliding the support hand (pump shotguns).
+@export var pump_action: bool = false
+@export var shotgun_shells: bool = false

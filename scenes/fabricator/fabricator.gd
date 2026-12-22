@@ -132,7 +132,7 @@ func fabricate(description: String) -> GunSpec:
 			spec.source = backend.id
 			break
 		problems.append("%s: %s" % [backend.display_name, result.error])
-		push_warning("Fabricator: %s failed: %s" % [backend.display_name, result.error])
+		Diagnostics.report("Fabricator: %s failed: %s" % [backend.display_name, result.error])
 	_set_busy(false)
 	if spec == null:
 		_set_status("Failed. " + " | ".join(problems))

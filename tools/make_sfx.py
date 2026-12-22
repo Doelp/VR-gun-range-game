@@ -45,8 +45,51 @@ def click(freq, length, decay, seed):
     ]
 
 
+def suppressed():
+    rng = random.Random(5)
+    out, lp = [], 0.0
+    for i in range(int(RATE * 0.22)):
+        t = i / RATE
+        lp += 0.08 * (rng.uniform(-1, 1) - lp)
+        out.append(lp * math.exp(-t * 28) * 3 + 0.3 * math.sin(2 * math.pi * 140 * t) * math.exp(-t * 60))
+    return out
+
+
+def heavy():
+    rng = random.Random(6)
+    out, lp = [], 0.0
+    for i in range(int(RATE * 0.9)):
+        t = i / RATE
+        noise = rng.uniform(-1, 1)
+        lp += 0.12 * (noise - lp)
+        out.append(1.2 * lp * math.exp(-t * 7) + 0.6 * noise * math.exp(-t * 120)
+                   + 0.8 * math.sin(2 * math.pi * 52 * t) * math.exp(-t * 12))
+    return out
+
+
+def ring(freqs, length, decay):
+    return [
+        sum(math.sin(2 * math.pi * f * i / RATE) / (k + 1) for k, f in enumerate(freqs))
+        * math.exp(-(i / RATE) * decay)
+        for i in range(int(RATE * length))
+    ]
+
+
+def buzzer():
+    return [
+        (1.0 if math.sin(2 * math.pi * 1100 * i / RATE) > 0 else -1.0) * 0.6
+        for i in range(int(RATE * 0.3))
+    ]
+
+
 if __name__ == "__main__":
     write("pistol_shot.wav", shot())
     write("dry_fire.wav", click(2400, 0.06, 120, 2))
     write("mag_in.wav", click(900, 0.12, 50, 3) + click(1500, 0.05, 140, 4))
+    write("suppressed_shot.wav", suppressed())
+    write("heavy_shot.wav", heavy())
+    write("steel_ding.wav", ring([1250, 2870, 4310], 1.2, 4.5))
+    write("casing.wav", ring([3900, 5650], 0.18, 30))
+    write("rack.wav", click(700, 0.07, 70, 7) + [0.0] * 1200 + click(1100, 0.09, 60, 8))
+    write("buzzer.wav", buzzer())
     print("wrote", OUT)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/xr/start_xr.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -6,6 +6,10 @@
 [ext_resource type="PackedScene" path="res://scenes/weapons/pistol/pistol_magazine.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/targets/target.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/fabricator/fabricator.tscn" id="6"]
+
+[ext_resource type="Script" path="res://scenes/range/range_director.gd" id="7"]
+[ext_resource type="PackedScene" path="res://addons/godot-xr-tools/objects/viewport_2d_in_3d.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/console/console_ui.tscn" id="9"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.36, 0.52, 0.75, 1)
@@ -45,10 +49,10 @@ roughness = 0.35
 
 [sub_resource type="BoxMesh" id="mesh_ground"]
 material = SubResource("mat_ground")
-size = Vector3(20, 0.2, 50)
+size = Vector3(20, 0.2, 130)
 
 [sub_resource type="BoxShape3D" id="shape_ground"]
-size = Vector3(20, 0.2, 50)
+size = Vector3(20, 0.2, 130)
 
 [sub_resource type="BoxMesh" id="mesh_bench"]
 material = SubResource("mat_bench")
@@ -96,7 +100,7 @@ shadow_enabled = true
 [node name="Player" parent="." instance=ExtResource("2")]
 
 [node name="Ground" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -55)
 
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("mesh_ground")
@@ -126,7 +130,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.1, -0.6)
 mesh = SubResource("mesh_divider")
 
 [node name="Berm" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -30)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -112)
 
 [node name="Mesh" type="MeshInstance3D" parent="Berm"]
 mesh = SubResource("mesh_berm")
@@ -200,3 +204,17 @@ shape = SubResource("shape_can")
 [node name="Fabricator" parent="." instance=ExtResource("6")]
 position = Vector3(0, 0, 1.7)
 rotation = Vector3(0, 3.14159, 0)
+
+[node name="Director" type="Node3D" parent="." node_paths=PackedStringArray("lane_target", "cans")]
+script = ExtResource("7")
+lane_target = NodePath("../Target5m")
+cans = [NodePath("../Can1"), NodePath("../Can2"), NodePath("../Can3")]
+
+[node name="Console" parent="." instance=ExtResource("8")]
+position = Vector3(0.83, 1.45, -0.4)
+rotation = Vector3(0, -1.5708, 0)
+screen_size = Vector2(0.8, 0.56)
+transparent = 0
+unshaded = true
+scene = ExtResource("9")
+viewport_size = Vector2(1000, 700)

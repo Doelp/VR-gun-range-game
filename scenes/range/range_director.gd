@@ -16,7 +16,10 @@ const PLACES := {
 	"Firing line": Vector3(0, 0, 0),
 	"Long range": Vector3(LONG_LANE_X, 0, 0),
 	"Shoot house": Vector3(HOUSE_X, 0, 3),
+	"Lounge": Vector3(3, 0, 5),
 }
+## Yaw to arrive with, where it isn't downrange.
+const FACING := {"Lounge": PI}
 const BEST_PATH := "user://drill_best.cfg"
 
 ## The adjustable lane target and the knock-over cans (in the range scene).
@@ -129,9 +132,11 @@ func go_to(place: String) -> void:
 	var rig := get_tree().get_first_node_in_group("player_rig") as Node3D
 	if rig == null or not PLACES.has(place):
 		return
+	if rig is PlayerRig:
+		rig.stand_up()
 	var body := rig.get_node_or_null("PlayerBody") as XRToolsPlayerBody
 	if body:
-		body.teleport(Transform3D(Basis.IDENTITY, PLACES[place]))
+		body.teleport(Transform3D(Basis(Vector3.UP, FACING.get(place, 0.0)), PLACES[place]))
 		body.velocity = Vector3.ZERO
 
 

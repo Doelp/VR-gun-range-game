@@ -18,6 +18,7 @@ const SPEC := {
 	"seated_boost": [0.0, 0.0, 0.8], # metres added to the view height
 	"haptics": [1.0, 0.0, 1.0],
 	"button_reload": [true], # B racks; off = work the slide/pump by hand only
+	"tv_monitor": [0.0, 0.0, 3.0], # which screen the lounge TV mirrors
 }
 
 static var _current: GameSettings

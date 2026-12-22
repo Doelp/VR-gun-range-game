@@ -127,22 +127,22 @@ static func play_at(parent: Node, stream: AudioStream, position: Vector3, volume
 	player.play()
 
 
-## The bus with slap-back echoes off the berm and dividers (created once).
+## The bus with the indoor range's short slap-backs and reverb (created once).
 static func echo_bus() -> StringName:
 	if AudioServer.get_bus_index(ECHO_BUS) == -1:
 		AudioServer.add_bus()
 		var bus := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(bus, ECHO_BUS)
 		var delay := AudioEffectDelay.new()
-		delay.tap1_delay_ms = 170.0
-		delay.tap1_level_db = -14.0
-		delay.tap2_delay_ms = 390.0
-		delay.tap2_level_db = -20.0
+		delay.tap1_delay_ms = 45.0
+		delay.tap1_level_db = -12.0
+		delay.tap2_delay_ms = 110.0
+		delay.tap2_level_db = -18.0
 		delay.feedback_active = false
 		AudioServer.add_bus_effect(bus, delay)
 		var reverb := AudioEffectReverb.new()
-		reverb.room_size = 0.6
-		reverb.wet = 0.12
+		reverb.room_size = 0.75
+		reverb.wet = 0.2
 		reverb.dry = 1.0
 		AudioServer.add_bus_effect(bus, reverb)
 	return ECHO_BUS

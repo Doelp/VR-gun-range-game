@@ -29,6 +29,10 @@ func director() -> RangeDirector:
 	return get_tree().get_first_node_in_group("range_director") as RangeDirector
 
 
+func television() -> Television:
+	return get_tree().get_first_node_in_group("tv") as Television
+
+
 func _connect() -> void:
 	var d := director()
 	if d:
@@ -100,6 +104,9 @@ func _build_range() -> void:
 	options.add_child(moving)
 	_button(options, "Reset cans", func(): director().reset_cans())
 	_button(options, "Reset everything", func(): director().reset_all())
+	var tv := _row(page)
+	_button(tv, "TV: desktop on/off", func(): television().toggle())
+	_button(tv, "TV: next monitor", func(): television().next_monitor())
 	_scores = _label(page)
 
 

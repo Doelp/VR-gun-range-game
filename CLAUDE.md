@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A personal sandbox gun range for SteamVR, played on a **Valve Index**. Current state: a range scene (lane, plate rack, pop-ups, 300 m lane, shoot house, drills, scoreboard), a console with range/settings/debug tabs, a hand-made pistol, and a **gun fabricator** station where guns are generated from a text description (Claude API, Claude Code CLI, or offline presets). Update this file as the project grows.
+A personal sandbox gun range for SteamVR, played on a **Valve Index**. Current state: an indoor range scene with a lounge (couches, TV mirroring the desktop) behind the firing line (lane, plate rack, pop-ups, 300 m lane, shoot house, drills, scoreboard), a console with range/settings/debug tabs, a hand-made pistol, and a **gun fabricator** station where guns are generated from a text description (Claude API, Claude Code CLI, or offline presets). Update this file as the project grows.
 
 ## Stack (decided)
 
@@ -26,7 +26,7 @@ godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/test_weapon_state
 python3 tools/make_sfx.py                                                    # regenerate placeholder WAVs in assets/audio/
 # Desktop screenshot without a headset (needs Xvfb + mesa-vulkan-drivers in a headless box):
 xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vulkan --resolution 1600x900 res://tools/screenshot.tscn -- out=$PWD/docs/screenshot.png
-# ...views: fabricator, console, scope (e.g. view=scope out=$PWD/docs/scope.png)
+# ...views: fabricator, console, scope, lounge (add tv=on to mirror the X display; e.g. view=scope out=$PWD/docs/scope.png)
 ```
 
 - VR itself can only be tested on the user's machine with SteamVR running; the cloud container has no headset. Keep game logic (ammo, chambering, scoring) in plain scripts GUT can exercise headlessly, separate from XR nodes.
@@ -65,6 +65,8 @@ xvfb-run -a -s "-screen 0 1600x900x24" godot --xr-mode off --rendering-driver vu
   - `Fabricator`: AUTO tries API → Claude Code → presets, skipping unavailable ones and falling through failures (the status line lists what was skipped). Saves every spec as JSON in `user://guns/` and reprints from there; a new print removes earlier prints nobody picked up. Config: `docs/fabricator.example.cfg`.
   - Voice (`voice/`): `VoiceInput` (child of `Fabricator`) records via `VoiceRecorder` (muted `VoiceRecord` bus + `AudioEffectRecord`; mic open only while recording; needs `audio/driver/enable_input`), converts with `WavUtil` to 16 kHz mono 16-bit WAV in `user://voice/`, then tries `Transcriber`s in order: `WhisperCppTranscriber` (`whisper-cli -nt -np --prompt <gun vocabulary>`), `WindowsSpeechTranscriber` (Windows PowerShell 5.1 + System.Speech, script passed with `-EncodedCommand` so no quoting issues). Text goes to the description and, with `auto_fabricate`, straight to `fabricate()`. Push-to-talk: B on a controller holding nothing, within `push_to_talk_range` of the station. `process_samples()` is the mic-free entry point tests use. `ProcessRunner` is the shared threaded `OS.execute` / PATH lookup.
 - Range (`scenes/range/`): `RangeDirector` builds the extra areas in code, moves the lane target, runs drills and the scoreboard; rules live in the pure `Drill` and `RangeStats`.
+- `scenes/range/facility.gd`: the building (walls, ceiling, lamps) in code. There is no sun; new areas need their own lamps.
+- `scenes/lounge/`: `Lounge` builds the room. `Seat` and `Television` are hand-pointer targets (physics layer 21) that ignore a hand holding something. `PlayerRig.sit()` disables `PlayerBody` and places the XR origin; `stand_up()` places body and origin itself because a disabled body is stale, so `XRToolsPlayerBody.teleport` can't be used there. `DesktopStream` runs the user's FFmpeg (`ddagrab`, then `gdigrab`; `x11grab` on Linux) and reads raw RGB frames from `OS.execute_with_pipe` on a thread. No audio capture: desktop sound already plays on the same PC.
 - `scenes/settings/`: `GameSettings` (user://settings.cfg; add new settings to `SPEC`), `GripOffsets` (per gun kind), `Diagnostics` (use `Diagnostics.report` for problems the player should see). `PlayerRig` applies settings to `player.tscn`; the seated boost is a "stilt" collision shape under `PlayerBody` (moving the XR origin directly gets undone by XR Tools).
 - `scenes/console/`: the in-world console UI, built in code, finds the game through groups (`range_director`, `fabricator`, `weapons`, `player_rig`).
 - CI (`.github/workflows/ci.yml`) runs GUT and exports the Windows preset in `export_presets.cfg` (committed; no secrets in it).

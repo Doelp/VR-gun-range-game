@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="PackedScene" path="res://addons/godot-xr-tools/xr/start_xr.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://scenes/console/console_ui.tscn" id="9"]
 [ext_resource type="Script" path="res://scenes/range/facility.gd" id="10"]
 [ext_resource type="Script" path="res://scenes/lounge/lounge.gd" id="11"]
+[ext_resource type="Script" path="res://scenes/games/game_room.gd" id="12"]
 [ext_resource type="Texture2D" path="res://assets/polyhaven/textures/concrete_floor_02/diff.jpg" id="concrete_floor_02_d"]
 [ext_resource type="Texture2D" path="res://assets/polyhaven/textures/concrete_floor_02/nor.jpg" id="concrete_floor_02_n"]
 [ext_resource type="Texture2D" path="res://assets/polyhaven/textures/concrete_floor_02/rough.jpg" id="concrete_floor_02_r"]
@@ -127,6 +128,9 @@ script = ExtResource("10")
 
 [node name="Lounge" type="Node3D" parent="."]
 script = ExtResource("11")
+
+[node name="GameRoom" type="Node3D" parent="."]
+script = ExtResource("12")
 
 [node name="Player" parent="." instance=ExtResource("2")]
 

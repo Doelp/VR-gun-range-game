@@ -17,9 +17,10 @@ const PLACES := {
 	"Long range": Vector3(LONG_LANE_X, 0, 0),
 	"Shoot house": Vector3(HOUSE_X, 0, 3),
 	"Lounge": Vector3(3, 0, 5),
+	"Game room": Vector3(7.5, 0, 8),
 }
 ## Yaw to arrive with, where it isn't downrange.
-const FACING := {"Lounge": PI}
+const FACING := {"Lounge": PI, "Game room": -PI / 2}
 const BEST_PATH := "user://drill_best.cfg"
 
 ## The adjustable lane target and the knock-over cans (in the range scene).

@@ -75,6 +75,17 @@ def ring(freqs, length, decay):
     ]
 
 
+def swish():
+    rng = random.Random(12)
+    out, lp = [], 0.0
+    for i in range(int(RATE * 0.35)):
+        t = i / RATE
+        noise = rng.uniform(-1, 1)
+        lp += 0.3 * (noise - lp)
+        out.append((noise - lp) * math.sin(math.pi * t / 0.35) * math.exp(-t * 6))
+    return out
+
+
 def buzzer():
     return [
         (1.0 if math.sin(2 * math.pi * 1100 * i / RATE) > 0 else -1.0) * 0.6
@@ -92,4 +103,9 @@ if __name__ == "__main__":
     write("casing.wav", ring([3900, 5650], 0.18, 30))
     write("rack.wav", click(700, 0.07, 70, 7) + [0.0] * 1200 + click(1100, 0.09, 60, 8))
     write("buzzer.wav", buzzer())
+    write("dart_thunk.wav", click(260, 0.09, 55, 9))
+    write("ball_bounce.wav", click(120, 0.14, 32, 10))
+    write("swish.wav", swish())
+    write("bumper.wav", ring([880, 1320, 2640], 0.25, 18))
+    write("flipper.wav", click(420, 0.05, 110, 11))
     print("wrote", OUT)

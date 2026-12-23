@@ -5,6 +5,8 @@ class_name Lounge
 extends Node3D
 
 const HEIGHT := 3.0
+## Middle of the doorway through to the game room, along z.
+const DOOR := 9.5
 ## Cushion height of the couch model at the size used here.
 const SEAT_HEIGHT := 0.45
 ## Guns shown on the wall rack.
@@ -58,13 +60,21 @@ func _shell() -> void:
 		for side in [-0.83, 0.83]:
 			Decor.box(self, Vector3(0.08, 2.34, 0.26), Vector3(x + side, 1.17, 4), walnut)
 		Decor.box(self, Vector3(1.74, 0.08, 0.26), Vector3(x, 2.34, 4), walnut)
-	for x in [-6.0, 6.0]:
-		Decor.box(self, Vector3(0.2, HEIGHT, 9), Vector3(x, HEIGHT / 2.0, 8.6), plaster, true)
-		var face: float = x - signf(x) * 0.115
+	# side walls as [x, from z, to z]; the right one has the game room doorway
+	for run in [[-6.0, 4.1, 13.1], [6.0, 4.1, DOOR - 1.0], [6.0, DOOR + 1.0, 13.1]]:
+		var x: float = run[0]
+		var length: float = run[2] - run[1]
+		var z: float = (run[1] + run[2]) / 2.0
+		Decor.box(self, Vector3(0.2, HEIGHT, length), Vector3(x, HEIGHT / 2.0, z), plaster, true)
 		# wood panelling, rail and skirting
-		Decor.box(self, Vector3(0.03, 1.0, 9), Vector3(face, 0.5, 8.6), walnut)
-		Decor.box(self, Vector3(0.06, 0.05, 9), Vector3(face, 1.02, 8.6), _walnut(Color(0.6, 0.6, 0.6)))
-		Decor.box(self, Vector3(0.05, 0.12, 9), Vector3(face, 0.06, 8.6), Decor.flat(Color(0.05, 0.04, 0.03)))
+		var face: float = x - signf(x) * 0.115
+		Decor.box(self, Vector3(0.03, 1.0, length), Vector3(face, 0.5, z), walnut)
+		Decor.box(self, Vector3(0.06, 0.05, length), Vector3(face, 1.02, z), _walnut(Color(0.6, 0.6, 0.6)))
+		Decor.box(self, Vector3(0.05, 0.12, length), Vector3(face, 0.06, z), Decor.flat(Color(0.05, 0.04, 0.03)))
+	Decor.box(self, Vector3(0.2, HEIGHT - 2.4, 2.0), Vector3(6, (HEIGHT + 2.4) / 2.0, DOOR), plaster, true)
+	for z in [DOOR - 1.03, DOOR + 1.03]:
+		Decor.box(self, Vector3(0.26, 2.44, 0.08), Vector3(6, 1.22, z), walnut)
+	Decor.box(self, Vector3(0.26, 0.08, 2.14), Vector3(6, 2.44, DOOR), walnut)
 	Decor.box(self, Vector3(12.2, 0.15, 9), Vector3(0, HEIGHT + 0.075, 8.6),
 		Decor.textured("painted_plaster_wall", 3.0, Color(0.3, 0.3, 0.32)), true)
 	for z in [5.4, 7.6, 9.8, 12.0]:
@@ -177,8 +187,6 @@ func _walls_and_corners() -> void:
 		Decor.model(self, "wooden_bookshelf_worn", Vector3(-5.6, 0, z), PI / 2)
 	Decor.blocker(self, Vector3(0.6, 2.1, 3.0), Vector3(-5.6, 1.05, 9.5))
 	_books()
-	Decor.model(self, "dartboard", Vector3(5.89, 1.73, 9.0), -PI / 2)
-	Decor.sign(self, "DARTS", Vector3(5.89, 2.2, 9.0), -PI / 2, Vector2(0.55, 0.18))
 	Decor.model(self, "ArmChair_01", Vector3(4.9, 0, 11.0), -PI / 2 - 0.4)
 	Decor.blocker(self, Vector3(0.8, 0.9, 0.8), Vector3(4.9, 0.45, 11.0))
 	Decor.model(self, "potted_plant_02", Vector3(5.4, 0, 4.7), -0.6, 1.2)

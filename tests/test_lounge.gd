@@ -83,3 +83,24 @@ func test_walls_stop_bullets() -> void:
 	for direction in [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.UP]:
 		var query := PhysicsRayQueryParameters3D.create(Vector3(0, 2, 0), Vector3(0, 2, 0) + direction * 60.0, 1)
 		assert_false(space.intersect_ray(query).is_empty(), str(direction))
+
+
+## The scenery must not wall off the way between the range and the lounge.
+func test_lounge_doorways_are_open() -> void:
+	add_child_autofree(Lounge.new())
+	await wait_physics_frames(2)
+	var space := get_tree().root.world_3d.direct_space_state
+	for x in [-3.0, 3.0]:
+		for height in [0.3, 1.2, 2.0]:
+			var query := PhysicsRayQueryParameters3D.create(Vector3(x, height, 3.0), Vector3(x, height, 5.0), 1)
+			assert_true(space.intersect_ray(query).is_empty(), "%s at %s" % [x, height])
+	for child in find_children_of_type(get_children()):
+		var world: AABB = child.global_transform * child.get_aabb()
+		assert_false(world.intersects(AABB(Vector3(2.4, 0.1, 3.9), Vector3(1.2, 2.0, 0.3))), "scenery in the doorway")
+
+
+func find_children_of_type(roots: Array) -> Array:
+	var found := []
+	for root in roots:
+		found.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	return found

@@ -5,8 +5,15 @@ class_name Facility
 extends Node3D
 
 const CEILING := 5.0
-const WALL := Color(0.42, 0.43, 0.45)
-const ROOF := Color(0.16, 0.17, 0.19)
+const WALL := Color(1.5, 1.52, 1.56)
+
+
+func _roof() -> Material:
+	return Decor.textured("concrete_floor_02", 4.0, Color(0.22, 0.23, 0.26))
+
+
+func _floor() -> Material:
+	return Decor.textured("concrete_floor_02", 3.0, Color(1.1, 1.08, 1.04))
 
 
 func _ready() -> void:
@@ -18,17 +25,21 @@ func _ready() -> void:
 	wall(Vector2(-22.2, 13.2), Vector2(-22.2, -322))
 	wall(Vector2(-22.2, -322), Vector2(-10, -322))
 	wall(Vector2(-10, -322), Vector2(-10, -1.5))
-	_slab(Vector3(31.4, 0.2, 126.6), Vector3(5.6, CEILING + 0.1, -50), ROOF)
-	_slab(Vector3(12.3, 0.2, 335.4), Vector3(-16.15, CEILING + 0.1, -154.5), ROOF)
+	add_child(RangeDecor.new())
+	_slab(Vector3(31.4, 0.2, 126.6), Vector3(5.6, CEILING + 0.1, -50), _roof())
+	_slab(Vector3(12.3, 0.2, 335.4), Vector3(-16.15, CEILING + 0.1, -154.5), _roof())
 	# the floor between the main lane and the shoot house
-	_slab(Vector3(11.2, 0.2, 126.4), Vector3(15.6, -0.105, -50), Color(0.3, 0.29, 0.27))
+	_slab(Vector3(11.2, 0.2, 126.4), Vector3(15.6, -0.105, -50), _floor())
 	# and behind the firing line, out to the back wall
-	_slab(Vector3(32.4, 0.2, 3.2), Vector3(-6, -0.102, 11.6), Color(0.3, 0.29, 0.27))
+	_slab(Vector3(32.4, 0.2, 3.2), Vector3(-6, -0.102, 11.6), _floor())
 
 	for z in [1.5, -5.0, -11.0, -17.0, -25.0, -40.0, -55.0, -70.0, -85.0, -100.0, -110.0]:
 		var near: bool = z > -20.0
 		for x in [-5.0, 4.0]:
 			lamp(Vector3(x, CEILING - 0.25, z), 9.0 if near else 16.0, 1.2 if near else 1.8)
+	# behind the firing line: the wall of signs and the fabricator
+	for x in [-5.0, 0.0, 5.0]:
+		lamp(Vector3(x, CEILING - 0.25, 2.6), 6.0, 0.9)
 	for z in [-12.0, 0.0, 9.0]:
 		lamp(Vector3(17, CEILING - 0.25, z), 10.0, 1.4)
 	var z := 1.0
@@ -38,10 +49,12 @@ func _ready() -> void:
 
 
 ## A full-height wall between two points on the floor plan (x, z).
-func wall(from: Vector2, to: Vector2, height := CEILING, color := WALL) -> StaticBody3D:
+func wall(from: Vector2, to: Vector2, height := CEILING, material: Material = null) -> Node3D:
 	var along := to - from
 	var mid := (from + to) / 2.0
-	var body := _slab(Vector3(along.length(), height, 0.2), Vector3(mid.x, height / 2.0, mid.y), color)
+	if material == null:
+		material = Decor.textured("concrete_block_wall", 2.4, WALL)
+	var body := Decor.box(self, Vector3(along.length(), height, 0.2), Vector3(mid.x, height / 2.0, mid.y), material, true)
 	body.rotation.y = -along.angle()
 	return body
 
@@ -57,34 +70,9 @@ func lamp(pos: Vector3, reach: float, energy: float, color := Color(1.0, 0.96, 0
 	light.distance_fade_begin = 60.0
 	light.distance_fade_length = 20.0
 	add_child(light)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.2, 0.04, 0.3)
-	mesh.material = mat
-	var panel := MeshInstance3D.new()
-	panel.mesh = mesh
-	panel.position = pos + Vector3(0, 0.2, 0)
-	add_child(panel)
+	Decor.box(self, Vector3(1.3, 0.08, 0.4), pos + Vector3(0, 0.21, 0), Decor.flat(Color(0.12, 0.13, 0.14), 0.4, 0.8))
+	Decor.box(self, Vector3(1.2, 0.02, 0.3), pos + Vector3(0, 0.16, 0), Decor.glowing(color))
 
 
-func _slab(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.95
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	var body := StaticBody3D.new()
-	body.position = pos
-	body.add_child(mi)
-	body.add_child(cs)
-	add_child(body)
-	return body
+func _slab(size: Vector3, pos: Vector3, material: Material) -> void:
+	Decor.box(self, size, pos, material, true)

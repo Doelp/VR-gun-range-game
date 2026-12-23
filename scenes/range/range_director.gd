@@ -242,9 +242,9 @@ func _build_popups() -> void:
 
 
 func _build_long_lane() -> void:
-	_box(Vector3(12, 0.2, 340), Vector3(LONG_LANE_X, -0.1, -160), Color(0.4, 0.42, 0.3))
-	_box(Vector3(14, 8, 3), Vector3(LONG_LANE_X, 4, -320), Color(0.45, 0.34, 0.24))
-	_box(Vector3(1.6, 0.06, 0.6), Vector3(LONG_LANE_X, 0.9, -0.85), Color(0.5, 0.36, 0.22))
+	_box(Vector3(12, 0.2, 340), Vector3(LONG_LANE_X, -0.1, -160), Color.WHITE, Decor.textured("concrete_floor_02", 3.0, Color(0.6, 0.6, 0.58)))
+	_box(Vector3(14, 8, 3), Vector3(LONG_LANE_X, 4, -320), Color.WHITE, Decor.textured("concrete_block_wall", 2.4, Color(0.4, 0.38, 0.36)))
+	_box(Vector3(1.6, 0.06, 0.6), Vector3(LONG_LANE_X, 0.9, -0.85), Color.WHITE, Decor.textured("walnut_veneer", 1.0))
 	var x := -3.0
 	for d in [50, 100, 200, 300]:
 		var t: RangeTarget = TARGET_SCENE.instantiate()
@@ -266,14 +266,14 @@ func _build_long_lane() -> void:
 ## A short course: walk in from +Z and clear three rooms. Green-shirted
 ## targets are friendlies.
 func _build_house() -> void:
-	var wall := Color(0.55, 0.52, 0.45)
-	_box(Vector3(8, 0.2, 18), Vector3(HOUSE_X, -0.1, -5), Color(0.35, 0.33, 0.3))
+	var wall := Decor.textured("wood_floor", 2.4, Color(0.95, 0.85, 0.65))
+	_box(Vector3(8, 0.2, 18), Vector3(HOUSE_X, -0.1, -5), Color.WHITE, Decor.textured("concrete_floor_02", 2.0, Color(0.5, 0.5, 0.5)))
 	for side in [-4.0, 4.0]:
-		_box(Vector3(0.15, 2.4, 18), Vector3(HOUSE_X + side, 1.2, -5), wall)
-	_box(Vector3(8, 2.4, 0.15), Vector3(HOUSE_X, 1.2, -14), wall)
+		_box(Vector3(0.15, 2.4, 18), Vector3(HOUSE_X + side, 1.2, -5), Color.WHITE, wall)
+	_box(Vector3(8, 2.4, 0.15), Vector3(HOUSE_X, 1.2, -14), Color.WHITE, wall)
 	# inner walls with a doorway, alternating sides
-	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X - 1.2, 1.2, -1), wall)
-	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X + 1.2, 1.2, -7), wall)
+	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X - 1.2, 1.2, -1), Color.WHITE, wall)
+	_box(Vector3(5.6, 2.4, 0.15), Vector3(HOUSE_X + 1.2, 1.2, -7), Color.WHITE, wall)
 	var foes := [Vector3(2.8, 0.9, -0.2), Vector3(-2.8, 0.9, -4), Vector3(1.0, 0.9, -6.4),
 		Vector3(2.6, 0.9, -10), Vector3(-2.0, 0.9, -13), Vector3(3.0, 0.9, -13.2)]
 	var friends := [Vector3(1.0, 0.9, -4.5), Vector3(-0.3, 0.9, -12)]
@@ -298,10 +298,8 @@ func _build_board() -> void:
 	add_child(_board)
 
 
-func _box(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.95
+func _box(size: Vector3, pos: Vector3, color: Color, material: Material = null) -> StaticBody3D:
+	var mat := material if material else Decor.flat(color, 0.95)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh.material = mat

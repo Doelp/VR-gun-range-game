@@ -1,7 +1,7 @@
 ## Render a desktop screenshot of the range (no headset needed).
 ## Needs a display + GPU driver; in a headless Linux box use Xvfb + Mesa:
 ##   xvfb-run -s "-screen 0 1600x900x24" godot --rendering-driver vulkan \
-##       res://tools/screenshot.tscn -- out=/abs/path/screenshot.png [view=fabricator|console|scope|lounge]
+##       res://tools/screenshot.tscn -- out=/abs/path/screenshot.png [view=fabricator|console|scope|lounge|free from=x,y,z at=x,y,z]
 ## Default view: the pistol is placed in the right hand, aimed at the 5 m
 ## target, and fires a few real shots first, so this also exercises the firing
 ## path end to end. view=fabricator: the fabricator station with a gun printed
@@ -66,6 +66,22 @@ func _ready() -> void:
 				await tree.process_frame
 		await _save(root, out)
 		tv.stream.stop()
+		print("saved %s" % out)
+		tree.quit()
+		return
+	if view == "free":
+		var from := Vector3.ZERO
+		var at := Vector3.ZERO
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("from="):
+				var v := arg.substr(5).split_floats(",")
+				from = Vector3(v[0], v[1], v[2])
+			elif arg.begins_with("at="):
+				var v := arg.substr(3).split_floats(",")
+				at = Vector3(v[0], v[1], v[2])
+		cam.fov = 80
+		cam.look_at_from_position(from, at)
+		await _save(root, out)
 		print("saved %s" % out)
 		tree.quit()
 		return

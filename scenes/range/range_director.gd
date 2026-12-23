@@ -34,6 +34,7 @@ var popups: Array[PopTarget] = []
 var house: Array[PopTarget] = []
 var long_targets: Array[RangeTarget] = []
 var mover: TargetMover
+var firing_line: FiringLine
 var best_path := BEST_PATH
 
 var _can_homes: Array[Transform3D] = []
@@ -46,6 +47,9 @@ func _ready() -> void:
 	add_to_group("shot_listeners")
 	for can in cans:
 		_can_homes.append(can.global_transform)
+	firing_line = FiringLine.new()
+	firing_line.name = "FiringLine"
+	add_child(firing_line)
 	_build_plates()
 	_build_popups()
 	_build_long_lane()
@@ -99,7 +103,7 @@ func reset_all() -> void:
 		Effects.clear_holes(t)
 	for t in popups:
 		t.set_up(false)
-	for t in find_children("*", "RangeTarget", false, false):
+	for t in find_children("*", "RangeTarget", true, false):
 		t.reset()
 	if lane_target:
 		lane_target.reset()

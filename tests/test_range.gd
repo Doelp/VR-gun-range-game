@@ -253,7 +253,7 @@ func test_director_runs_a_plate_drill_and_saves_the_best_time() -> void:
 	var d: RangeDirector = scene.get_node("Director")
 	await wait_physics_frames(2)
 	d.start_drill(Drill.Kind.PLATES, 0.0)
-	await wait_physics_frames(5)
+	await wait_process_frames(5) # the drill clock runs in _process
 	for plate in d.plates:
 		assert_gt(plate.hit({"position": plate.global_position}), 0)
 	assert_eq(d.drill.state, Drill.State.DONE)
@@ -287,3 +287,48 @@ func test_console_builds_and_reports() -> void:
 	assert_null(ui.held_weapon())
 	ui.nudge_grip(Vector3.ONE, 1.0) # nothing held: no-op
 	Diagnostics.clear()
+
+
+# --- the firing line ----------------------------------------------------------
+
+func _ray(from: Vector3, to: Vector3, mask: int) -> Dictionary:
+	return get_tree().root.world_3d.direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from, to, mask))
+
+
+func test_players_stop_at_the_line_but_shots_pass() -> void:
+	var scene := _range()
+	await wait_physics_frames(2)
+	var player_mask: int = scene.get_node("Player/PlayerBody").collision_mask
+	for x in [-16.0, -8.0, -4.9, -1.9, 1.7, 5.0, 10.0, 12.5]:
+		var from := Vector3(x, 1.8, 0.5)
+		var to := Vector3(x, 1.8, -3.0)
+		assert_false(_ray(from, to, player_mask).is_empty(), "blocked at %s" % x)
+		assert_true(_ray(from, to, Weapon.new().hit_mask).is_empty(), "shots pass at %s" % x)
+	# the shoot house stays open from behind, but not out of its side
+	assert_true(_ray(Vector3(17, 1.8, 3), Vector3(17, 1.8, -0.5), player_mask).is_empty())
+	assert_false(_ray(Vector3(14, 3.5, -5), Vector3(11, 3.5, -5), player_mask).is_empty())
+
+
+func test_booths_have_targets_that_move() -> void:
+	var scene := _range()
+	var line: FiringLine = scene.get_node("Director").firing_line
+	assert_eq(line.targets.size(), 2)
+	assert_eq(line.distance(0), 7.0)
+	(line.get_node("Farther1") as ArcadeButton).press()
+	assert_eq(line.distance(0), 10.0)
+	for i in 5:
+		(line.get_node("Nearer1") as ArcadeButton).press()
+	assert_eq(line.distance(0), FiringLine.MIN_DISTANCE)
+
+
+func test_things_lost_downrange_come_back() -> void:
+	var scene := _range()
+	await wait_physics_frames(2)
+	var pistol: Node3D = scene.get_node("Pistol")
+	var mag: Node3D = scene.get_node("Magazine1")
+	pistol.global_position = Vector3(3.0, 0.3, -6)
+	mag.global_position = Vector3(-6.0, 0.3, -4)
+	await wait_seconds(FiringLine.RETURN_AFTER + 1.0)
+	assert_lt(pistol.global_position.distance_to(FiringLine.bench_spot(3.0)), 0.2)
+	assert_lt(mag.global_position.distance_to(FiringLine.bench_spot(-6.0)), 0.2)

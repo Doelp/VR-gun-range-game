@@ -44,15 +44,11 @@ func _walls() -> void:
 		var z := -4.0 - i * 10.0
 		for x in [-22.02, -10.18]:
 			Decor.box(self, Vector3(0.12, 2.4, 4.0), Vector3(x, 2.5, z), foam, true)
-	for trim in [-9.92, -0.92, 0.92]:
-		Decor.box(self, Vector3(0.14, 0.06, 1.44), Vector3(trim, 2.23, -0.6) if absf(trim) < 1.0
-			else Vector3(trim, 1.05, -0.6), Decor.flat(YELLOW, 0.5))
-	Decor.sign(self, "1", Vector3(0, 3.1, -1.2), 0.0, Vector2(0.45, 0.45), YELLOW, Color.BLACK)
 
 
 func _floor() -> void:
 	var mat := Decor.textured("rubber_tiles", 1.2, Color(0.45, 0.45, 0.48))
-	Decor.box(self, Vector3(12.0, 0.006, 4.4), Vector3(0, 0.003, 1.7), mat)
+	Decor.box(self, Vector3(16.0, 0.006, 4.4), Vector3(0, 0.003, 1.7), mat)
 	var paint := Decor.flat(YELLOW, 0.6)
 	Decor.box(self, Vector3(18.0, 0.004, 0.1), Vector3(0, 0.008, -1.35), paint)
 	for x in [-1.9, 1.9]:

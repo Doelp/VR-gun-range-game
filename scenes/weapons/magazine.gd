@@ -13,6 +13,7 @@ extends XRToolsPickable
 
 func _ready() -> void:
 	super()
+	add_to_group("magazines")
 	_update_visuals()
 
 

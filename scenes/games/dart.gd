@@ -74,8 +74,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var from := global_position
 	var forward := velocity.normalized() if velocity.length() > 0.2 else -global_basis.z
+	var to := from + velocity * delta + Vector3(0, -0.5 * GRAVITY * delta * delta, 0)
 	velocity.y -= GRAVITY * delta
-	var to := from + velocity * delta
 	var query := PhysicsRayQueryParameters3D.create(from, to + forward * TIP, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var up := Vector3.UP if absf(forward.y) < 0.98 else Vector3.RIGHT

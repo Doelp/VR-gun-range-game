@@ -62,6 +62,11 @@ func _physics_process(delta: float) -> void:
 	var held := _triggers()
 	control(held[0], held[1])
 	sim.advance(delta)
+	show_state()
+
+
+## Move the ball, flippers, targets and score to match the simulation.
+func show_state() -> void:
 	_ball.visible = sim.playing()
 	_ball.position = _on_table(sim.position, PinballSim.BALL)
 	_plunger.position = _on_table(Vector2(PinballSim.LANE_X, 0.53 + sim.charge * 0.05), 0.012)
@@ -177,7 +182,8 @@ func _playfield() -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = PinballSim.BALL
 	mesh.height = PinballSim.BALL * 2.0
-	mesh.material = Decor.flat(Color(0.9, 0.92, 0.95), 0.08, 1.0)
+	# bright rather than chrome: with little to reflect, chrome looks black
+	mesh.material = Decor.glowing(Color(0.92, 0.95, 1.0))
 	var ball := MeshInstance3D.new()
 	ball.mesh = mesh
 	_table.add_child(ball)

@@ -104,3 +104,26 @@ func find_children_of_type(roots: Array) -> Array:
 	for root in roots:
 		found.append_array(root.find_children("*", "MeshInstance3D", true, false))
 	return found
+
+
+func test_tv_points_map_to_desktop_pixels() -> void:
+	var area := Rect2i(1920, 0, 2560, 1440)
+	assert_eq(DesktopMouse.desktop_point(Vector2(0.5, 0.5), area), Vector2i(3200, 720))
+	assert_eq(DesktopMouse.desktop_point(Vector2(0, 0), area), Vector2i(1920, 0))
+	# a 16:10 screen has black bars at the sides
+	var narrow := Rect2i(0, 0, 1920, 1200)
+	assert_null(DesktopMouse.desktop_point(Vector2(0.02, 0.5), narrow))
+	assert_eq(DesktopMouse.desktop_point(Vector2(0.5, 0.5), narrow), Vector2i(960, 600))
+
+
+func test_tv_mouse_presses_once_and_releases() -> void:
+	var mouse: DesktopMouse = add_child_autofree(DesktopMouse.new())
+	var sent: Array[String] = []
+	mouse.sink = func(line): sent.append(line)
+	mouse.move(Vector2i(10, 20))
+	mouse.press("left")
+	mouse.press("right")
+	mouse.press("middle")
+	mouse.release()
+	mouse.release()
+	assert_eq(sent, ["move 10 20", "down left", "up left"] as Array[String])

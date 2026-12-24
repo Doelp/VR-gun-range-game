@@ -32,6 +32,7 @@ var drill := Drill.new()
 var plates: Array[PopTarget] = []
 var popups: Array[PopTarget] = []
 var house: Array[PopTarget] = []
+var movers: Array[PopTarget] = []
 var long_targets: Array[RangeTarget] = []
 var mover: TargetMover
 var firing_line: FiringLine
@@ -40,6 +41,8 @@ var best_path := BEST_PATH
 var _can_homes: Array[Transform3D] = []
 var _board: Label3D
 var _raised: PopTarget
+var _lit: PopTarget
+var _mover_time := 0.0
 
 
 func _ready() -> void:
@@ -52,6 +55,7 @@ func _ready() -> void:
 	add_child(firing_line)
 	_build_plates()
 	_build_popups()
+	_build_movers()
 	_build_long_lane()
 	_build_house()
 	_build_board()
@@ -103,6 +107,7 @@ func reset_all() -> void:
 		Effects.clear_holes(t)
 	for t in popups:
 		t.set_up(false)
+	_clear_drill_targets()
 	for t in find_children("*", "RangeTarget", true, false):
 		t.reset()
 	if lane_target:
@@ -116,13 +121,19 @@ func start_drill(kind: Drill.Kind, delay := -1.0) -> void:
 		t.set_up(true)
 	for t in popups:
 		t.set_up(false)
+	_clear_drill_targets()
+	_mover_time = 0.0
 	var count := plates.size() if kind == Drill.Kind.PLATES else \
 		house.filter(func(t): return not t.no_shoot).size()
 	drill.start(kind, count, delay if delay >= 0.0 else randf_range(1.5, 3.5))
 	if kind == Drill.Kind.HOUSE:
 		go_to("Shoot house")
-	elif kind == Drill.Kind.PLATES or kind == Drill.Kind.POPUP:
+	else:
 		go_to("Firing line")
+	if kind == Drill.Kind.MOVERS:
+		for t in movers:
+			t.visible = true
+			t.set_up(true, false)
 	_refresh()
 
 
@@ -130,6 +141,7 @@ func stop_drill() -> void:
 	drill.stop()
 	for t in popups:
 		t.set_up(false)
+	_clear_drill_targets()
 	_refresh()
 
 
@@ -159,13 +171,25 @@ func on_shot_fired(_weapon: Weapon, shot_id: int) -> void:
 func on_shot_impact(_weapon: Weapon, shot_id: int, collider: Object, position: Vector3, points: int) -> void:
 	if collider is RangeTarget or collider is PopTarget:
 		stats.target_hit(shot_id, collider.get_instance_id(), position, points)
+		if drill.kind == Drill.Kind.SCORE:
+			drill.add_points(points * distance_multiplier(-position.z))
 		_refresh()
+
+
+## Farther hits are worth more: x1 to 10 m, x2 to 20 m and so on.
+static func distance_multiplier(metres: float) -> int:
+	return clampi(ceili(metres / 10.0), 1, 30)
 
 
 func _process(delta: float) -> void:
 	if drill.state == Drill.State.IDLE or drill.state == Drill.State.DONE:
 		return
 	_act(drill.tick(delta))
+	if drill.kind == Drill.Kind.MOVERS and drill.state == Drill.State.RUNNING:
+		_mover_time += delta
+		for i in movers.size():
+			# each at its own speed, the far one quickest
+			movers[i].position.x = TargetMover.offset_at(_mover_time * (1.2 + i * 0.6) + i * 2.0, 4.5)
 	_refresh()
 
 
@@ -179,32 +203,69 @@ func _act(event: String) -> void:
 		"drop":
 			if _raised:
 				_raised.set_up(false)
+		"light":
+			_lit = plates[randi() % plates.size()]
+			_lit.set_lit(true)
 		"done":
 			if _raised:
 				_raised.set_up(false)
 			_record_best()
+			_clear_drill_targets()
 
 
 func _on_knocked_down(target: PopTarget) -> void:
-	_act(drill.target_down(target.no_shoot))
+	if drill.state == Drill.State.RUNNING and drill.kind == Drill.Kind.REACTION and target in plates:
+		var right := target.lit
+		target.set_lit(false)
+		_stand_again(target, 0.3)
+		_act(drill.reaction_hit(right, randf_range(0.5, 1.8)))
+	elif drill.state == Drill.State.RUNNING and drill.kind == Drill.Kind.MOVERS and target in movers:
+		drill.add_points(10 * (movers.find(target) + 1))
+		_stand_again(target, 1.0)
+	elif drill.kind != Drill.Kind.REACTION and not Drill.is_points(drill.kind):
+		_act(drill.target_down(target.no_shoot))
 	_refresh()
 
 
+func _stand_again(target: PopTarget, after: float) -> void:
+	var tween := target.create_tween()
+	tween.tween_interval(after)
+	tween.tween_callback(func():
+		if drill.state == Drill.State.RUNNING:
+			target.set_up(true))
+
+
+## Put the lights out and the moving targets away.
+func _clear_drill_targets() -> void:
+	_lit = null
+	for t in plates:
+		t.set_lit(false)
+		if not t.up and drill.kind == Drill.Kind.REACTION:
+			t.set_up(true)
+	for t in movers:
+		t.set_up(false, false)
+		t.visible = false
+
+
 func _record_best() -> void:
-	if drill.kind == Drill.Kind.POPUP or drill.targets_left > 0:
+	var kind := drill.kind
+	if kind == Drill.Kind.POPUP or (kind == Drill.Kind.REACTION and drill.rounds_left > 0) \
+			or (kind in [Drill.Kind.PLATES, Drill.Kind.HOUSE] and drill.targets_left > 0):
 		return
-	var best := best_time(drill.kind)
-	if best == 0.0 or drill.score_time() < best:
+	var best := best_time(kind)
+	var better: bool = drill.result() > best if Drill.is_points(kind) else best == 0.0 or drill.result() < best
+	if better:
 		var cfg := ConfigFile.new()
 		cfg.load(best_path)
-		cfg.set_value("best", Drill.NAMES[drill.kind], drill.score_time())
+		cfg.set_value("best", Drill.NAMES[kind], drill.result())
 		cfg.save(best_path)
 
 
 func board_text() -> String:
 	var lines := [drill.summary()]
 	if drill.kind != Drill.Kind.POPUP and best_time(drill.kind) > 0.0:
-		lines.append("Best %s: %.2f s" % [Drill.NAMES[drill.kind], best_time(drill.kind)])
+		var unit := "%.0f points" if Drill.is_points(drill.kind) else "%.2f s"
+		lines.append("Best %s: %s" % [Drill.NAMES[drill.kind], unit % best_time(drill.kind)])
 	lines.append("")
 	lines.append(stats.report())
 	return "\n".join(lines)
@@ -244,6 +305,14 @@ func _build_popups() -> void:
 		_box(Vector3(0.1, 0.9, 0.1), pos + Vector3(0, 0.45, -0.06), Color(0.3, 0.22, 0.14))
 		var t := _add_pop(popups, PopTarget.create(Vector2(0.35, 0.55), Color(0.9, 0.55, 0.15)), pos + Vector3(0, 0.9, 0))
 		t.set_up(false, false)
+
+
+## Three silhouettes that cross the range, only out during their drill.
+func _build_movers() -> void:
+	for z in [-11.5, -15.5, -19.0]:
+		var t := _add_pop(movers, PopTarget.create(Vector2(0.4, 0.5), Color(0.2, 0.4, 0.85)), Vector3(0, 1.1, z))
+		t.set_up(false, false)
+		t.visible = false
 
 
 func _build_long_lane() -> void:

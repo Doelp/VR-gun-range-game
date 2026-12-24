@@ -18,12 +18,26 @@ const MAX_DISTANCE := 50.0
 const DISTANCE_STEP := 5.0
 const RETURN_AFTER := 2.0
 const BENCH_Y := 1.03
+const MAGAZINES := 3
+## The gun each booth keeps. Lane 3 has the range scene's own pistol.
+const GUNS := {
+	0: {"name": "Booth pistol", "archetype": "pistol", "body_color": "#222226", "accent_color": "#8a8f96"},
+	1: {"name": "Booth SMG", "archetype": "smg", "fire_mode": "auto", "stock": "skeleton",
+		"suppressor": true, "body_color": "#2a2c30", "accent_color": "#c2a878"},
+	3: {"name": "Booth rifle", "archetype": "rifle", "stock": "fixed", "sight": "red_dot", "foregrip": true,
+		"body_color": "#33382c", "accent_color": "#1c1c1e"},
+	4: {"name": "Booth marksman", "archetype": "sniper", "action": "manual", "stock": "fixed", "sight": "scope",
+		"body_color": "#2b2b2e", "accent_color": "#6b4a2b"},
+}
 
 ## Lane index to its paper target.
 var targets := {}
+## Lane index to its guns and magazines, each with where it belongs.
+var kits := {}
 
 var _readouts := {}
 var _strays := {}
+var _homes := {}
 
 
 func _ready() -> void:
@@ -31,6 +45,9 @@ func _ready() -> void:
 	for i in BOOTHS.size():
 		_booth(i)
 	_rails()
+	for lane in GUNS:
+		_stock(lane)
+	_adopt_scene_pistol.call_deferred()
 
 
 func set_distance(lane: int, metres: float) -> void:
@@ -59,6 +76,89 @@ static func is_downrange(at: Vector3) -> bool:
 	return at.z < Z - 0.15 and at.x < 13.0
 
 
+## Put a booth's guns and magazines back and fill the magazines. Anything in a
+## hand stays there.
+func restock(lane: int) -> void:
+	for entry in kits.get(lane, []):
+		var item: XRToolsPickable = entry.item
+		var gun := item as Weapon
+		if gun and not gun.is_picked_up():
+			gun.eject_magazine()
+	for entry in kits.get(lane, []):
+		var item: XRToolsPickable = entry.item
+		if item.is_picked_up():
+			continue
+		if item is Magazine:
+			item.rounds = item.capacity
+		_place(item, entry.home, item is Weapon)
+
+
+func home_of(item: XRToolsPickable) -> Transform3D:
+	return _homes.get(item.get_instance_id(), Transform3D(Basis(), bench_spot(item.global_position.x)))
+
+
+func _register(lane: int, item: XRToolsPickable, home: Transform3D) -> void:
+	kits.get_or_add(lane, []).append({"item": item, "home": home})
+	_homes[item.get_instance_id()] = home
+
+
+## The gun on a cradle above the bench, its magazines laid out in front.
+func _stock(lane: int) -> void:
+	var x: float = BOOTHS[lane]
+	var spec := GunSpec.from_dict(GUNS[lane])
+	var gun := GunBuilder.build(spec)
+	# side on: the barrel points along -x
+	var rear := 0.04 if spec.archetype == "pistol" else (0.42 if spec.stock != "none" else 0.12)
+	var middle := ((gun.get_node("Muzzle") as Node3D).position.z + rear) / 2.0
+	var home := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x - middle, 1.07, -0.93))
+	gun.freeze = true
+	gun.release_mode = XRToolsPickable.ReleaseMode.UNFROZEN
+	gun.transform = home
+	add_child(gun)
+	_register(lane, gun, home)
+	var wood := Decor.textured("walnut_veneer", 1.0, Color(0.6, 0.6, 0.6))
+	for z in [-0.12, 0.03] if spec.archetype == "pistol" else [-0.3, 0.2]:
+		var at := home * Vector3(0, 0, z)
+		Decor.box(self, Vector3(0.03, at.y - 0.945, 0.07), Vector3(at.x, (at.y - 0.015 + 0.93) / 2.0, at.z), wood)
+	for i in MAGAZINES:
+		var mag := GunBuilder.build_magazine(spec)
+		# lying flat on the bench
+		var spot := Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(x - 0.4 + i * 0.3, 0.95, -0.68))
+		mag.transform = spot
+		add_child(mag)
+		_register(lane, mag, spot)
+	_restock_button(lane)
+
+
+func _adopt_scene_pistol() -> void:
+	var scene := get_parent().get_parent()
+	for n in ["Pistol", "Magazine1", "Magazine2"]:
+		var item := scene.get_node_or_null(n) as XRToolsPickable
+		if item:
+			_register(SCENE_BOOTH, item, item.global_transform)
+	if kits.has(SCENE_BOOTH):
+		_restock_button(SCENE_BOOTH)
+
+
+func _restock_button(lane: int) -> void:
+	var button := ArcadeButton.new("RESTOCK", Vector2(0.24, 0.09), Color(0.1, 0.4, 0.15))
+	button.name = "Restock%d" % (lane + 1)
+	# on the left wall of the booth
+	button.position = Vector3(BOOTHS[lane] - 0.83, 1.3, -0.45)
+	button.rotation.y = PI / 2
+	button.pressed.connect(restock.bind(lane))
+	add_child(button)
+
+
+func _place(item: XRToolsPickable, home: Transform3D, hold: bool) -> void:
+	item.linear_velocity = Vector3.ZERO
+	item.angular_velocity = Vector3.ZERO
+	item.freeze = hold
+	PhysicsServer3D.body_set_state(item.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, home)
+	item.global_transform = home
+	item.sleeping = false
+
+
 func _physics_process(delta: float) -> void:
 	for node in get_tree().get_nodes_in_group("weapons") + get_tree().get_nodes_in_group("magazines"):
 		var item := node as XRToolsPickable
@@ -73,12 +173,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _return(item: XRToolsPickable) -> void:
-	var home := Transform3D(Basis(), bench_spot(item.global_position.x))
-	item.linear_velocity = Vector3.ZERO
-	item.angular_velocity = Vector3.ZERO
-	PhysicsServer3D.body_set_state(item.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, home)
-	item.global_transform = home
-	item.sleeping = false
+	_place(item, home_of(item), item is Weapon and _homes.has(item.get_instance_id()))
 
 
 ## Full height, so a teleport can't arc over it, and around the shoot house

@@ -329,6 +329,67 @@ func test_things_lost_downrange_come_back() -> void:
 	var mag: Node3D = scene.get_node("Magazine1")
 	pistol.global_position = Vector3(3.0, 0.3, -6)
 	mag.global_position = Vector3(-6.0, 0.3, -4)
+	var line: FiringLine = scene.get_node("Director").firing_line
 	await wait_seconds(FiringLine.RETURN_AFTER + 1.0)
-	assert_lt(pistol.global_position.distance_to(FiringLine.bench_spot(3.0)), 0.2)
-	assert_lt(mag.global_position.distance_to(FiringLine.bench_spot(-6.0)), 0.2)
+	assert_lt(pistol.global_position.distance_to(line.home_of(pistol).origin), 0.2)
+	assert_lt(mag.global_position.distance_to(line.home_of(mag).origin), 0.2)
+
+
+func test_every_booth_has_a_gun_and_restocks() -> void:
+	var scene := _range()
+	var line: FiringLine = scene.get_node("Director").firing_line
+	await wait_physics_frames(30)
+	assert_eq(line.kits.size(), 5)
+	var gun: Weapon = line.kits[3][0].item
+	var mag: Magazine = line.kits[3][1].item
+	assert_lt(gun.global_position.distance_to(line.kits[3][0].home.origin), 0.01, "rests on its cradle")
+	assert_lt(mag.global_position.y - 0.93, 0.05)
+	assert_gt(mag.global_position.y, 0.9, "on the bench, not through it")
+	mag.rounds = 0
+	gun.global_position = Vector3(2, 1, 1)
+	(line.get_node("Restock4") as ArcadeButton).press()
+	await wait_physics_frames(2)
+	assert_eq(mag.rounds, mag.capacity)
+	assert_lt(gun.global_position.distance_to(line.kits[3][0].home.origin), 0.01)
+
+
+func test_reaction_drill_rules() -> void:
+	var d := Drill.new()
+	d.start(Drill.Kind.REACTION, 0, 0.0)
+	d.tick(0.01)
+	assert_eq(d.reaction_hit(true), "", "nothing is lit yet")
+	assert_eq(d.penalties, 1)
+	d.penalties = 0
+	var last := ""
+	for i in Drill.REACTION_ROUNDS:
+		assert_eq(d.tick(1.1), "light")
+		d.tick(0.5)
+		last = d.reaction_hit(true, 1.0)
+	assert_eq(last, "done")
+	assert_almost_eq(d.reaction_time(), 0.5, 0.001)
+
+
+func test_points_drills() -> void:
+	var d := Drill.new()
+	d.start(Drill.Kind.SCORE, 0, 0.0)
+	d.tick(0.01)
+	d.add_points(8 * RangeDirector.distance_multiplier(25.0))
+	assert_eq(d.score, 24)
+	assert_eq(d.tick(Drill.SCORE_TIME), "done")
+	d.add_points(10)
+	assert_eq(d.score, 24, "nothing after the clock")
+
+
+func test_moving_targets_drill_runs_and_tidies_up() -> void:
+	var scene := _range()
+	var d: RangeDirector = scene.get_node("Director")
+	await wait_physics_frames(2)
+	assert_false(d.movers[0].visible)
+	d.start_drill(Drill.Kind.MOVERS, 0.0)
+	await wait_process_frames(5)
+	assert_true(d.movers[2].visible and d.movers[2].up)
+	assert_gt(d.movers[2].hit({"position": d.movers[2].global_position}), 0)
+	assert_eq(d.drill.score, 30)
+	d.stop_drill()
+	assert_false(d.movers[0].visible)
+	DirAccess.remove_absolute(d.best_path)

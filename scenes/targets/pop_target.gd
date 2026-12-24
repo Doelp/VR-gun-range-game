@@ -15,6 +15,9 @@ var round_plate := false
 var no_shoot := false
 var points := 5
 var up := true
+var lit := false
+
+var _face: MeshInstance3D
 
 var _plate: Node3D
 
@@ -53,6 +56,7 @@ func _ready() -> void:
 	if round_plate:
 		mi.rotation.x = PI / 2
 	_plate.add_child(mi)
+	_face = mi
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(size.x, size.y, 0.02)
 	var cs := CollisionShape3D.new()
@@ -70,6 +74,13 @@ func hit(info: Dictionary) -> int:
 	set_up(false)
 	knocked_down.emit(self)
 	return -points if no_shoot else points
+
+
+## Glow green: "shoot this one".
+func set_lit(value: bool) -> void:
+	lit = value
+	if _face:
+		_face.material_override = Decor.glowing(Color(0.15, 1.0, 0.25)) if value else null
 
 
 func set_up(value: bool, animate := true) -> void:

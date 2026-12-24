@@ -4,6 +4,8 @@ extends StaticBody3D
 
 signal pressed
 
+const CLICK := preload("res://assets/audio/ui_click.wav")
+
 var _face: MeshInstance3D
 
 
@@ -26,6 +28,8 @@ func _init(text := "START", size := Vector2(0.22, 0.09), color := Color(0.75, 0.
 
 
 func press() -> void:
+	if is_inside_tree():
+		Effects.play_at(get_parent(), CLICK, global_position, -8.0)
 	pressed.emit()
 
 

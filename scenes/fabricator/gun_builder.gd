@@ -16,6 +16,8 @@ const DRY_SOUND := preload("res://assets/audio/dry_fire.wav")
 const MAG_SOUND := preload("res://assets/audio/mag_in.wav")
 const SUPPRESSED_SOUND := preload("res://assets/audio/suppressed_shot.wav")
 const BIG_SOUND := preload("res://assets/audio/heavy_shot.wav")
+const RIFLE_SOUND := preload("res://assets/audio/rifle_shot.wav")
+const SHOTGUN_SOUND := preload("res://assets/audio/shotgun_shot.wav")
 
 const GRIP_RAKE := 0.26 # rad, ~15 degrees
 
@@ -54,13 +56,26 @@ static func build(spec: GunSpec) -> Weapon:
 
 	# --- receiver / frame + the moving part Weapon animates ("Slide") ---
 	var slide: MeshInstance3D
+	var dark_mat := _mat(Color(0.025, 0.025, 0.03), 0.6, 0.5)
 	if pistol:
-		_box(model, "Frame", Vector3(width * 0.95, 0.025, length * 0.9), Vector3(0, 0.033, rear_z - length * 0.45 - 0.01), body_mat)
-		slide = _box(model, "Slide", Vector3(width, 0.03, length), Vector3(0, 0.06, rear_z - length / 2), accent_mat)
+		GunParts.pistol(model, length, width, rear_z, body_mat, accent_mat, dark_mat)
+		slide = model.get_node("Slide")
 	else:
-		_box(model, "Receiver", Vector3(width, 0.06, length), Vector3(0, 0.05, rear_z - length / 2), body_mat)
+		# upper with a sloped nose over a lower that flares into the magazine well
+		GunParts.part(model, "Receiver", [Vector2(front_z, 0.042), Vector2(front_z, 0.07), Vector2(front_z + 0.02, 0.08),
+			Vector2(rear_z - 0.012, 0.08), Vector2(rear_z, 0.064), Vector2(rear_z, 0.042)], width, body_mat)
+		GunParts.part(model, "Lower", [Vector2(front_z + 0.015, 0.042), Vector2(-0.125, 0.04), Vector2(-0.128, 0.004),
+			Vector2(-0.062, 0.004), Vector2(-0.052, 0.022), Vector2(0.03, 0.022), Vector2(rear_z - 0.008, 0.042)],
+			width * 0.9, body_mat)
 		# charging handle on the right, moves back when the action cycles
-		slide = _box(model, "Slide", Vector3(0.012, 0.015, 0.045), Vector3(width / 2 + 0.006, 0.062, rear_z - 0.06), accent_mat)
+		slide = GunParts.part(model, "Slide", [Vector2(-0.022, -0.006), Vector2(-0.022, 0.006), Vector2(0.016, 0.006),
+			Vector2(0.024, -0.008), Vector2(0.012, -0.008)], 0.012, accent_mat,
+			Vector3(width / 2 + 0.006, 0.062, rear_z - 0.06), 0.002)
+		GunParts.part(model, "EjectionPort", [Vector2(-0.04, -0.009), Vector2(-0.04, 0.009), Vector2(0.03, 0.009),
+			Vector2(0.03, -0.009)], 0.002, dark_mat, Vector3(width / 2, 0.06, rear_z - 0.12), 0.0005)
+		var teeth := int((length - 0.05) / 0.02)
+		for i in teeth:
+			_box(model, "Rail%d" % i, Vector3(width * 0.55, 0.005, 0.009), Vector3(0, 0.0825, front_z + 0.03 + i * 0.02), dark_mat)
 
 	# --- barrel, handguard, suppressor, muzzle ---
 	var muzzle_z: float
@@ -72,28 +87,41 @@ static func build(spec: GunSpec) -> Weapon:
 		muzzle_z = front_z - barrel
 		_cylinder(model, "Barrel", 0.011 if spec.archetype != "shotgun" else 0.015, barrel, Vector3(0, bore_y, front_z - barrel / 2), metal_mat)
 		var guard_len := barrel * 0.55
-		_box(model, "Handguard", Vector3(width * 0.95, 0.045, guard_len), Vector3(0, bore_y - 0.005, front_z - guard_len / 2), body_mat)
+		var g := guard_len / 2.0
+		var guard := GunParts.part(model, "Handguard", [Vector2(-g, -0.012), Vector2(-g, 0.016), Vector2(-g + 0.012, 0.024),
+			Vector2(g, 0.024), Vector2(g, -0.024), Vector2(-g + 0.018, -0.024)], width * 0.95, body_mat,
+			Vector3(0, bore_y - 0.005, front_z - g), 0.009)
+		for i in int((guard_len - 0.03) / 0.028):
+			_box(guard, "Vent%d" % i, Vector3(width * 0.97, 0.01, 0.015), Vector3(0, 0.004, -g + 0.03 + i * 0.028), dark_mat)
 		if spec.foregrip:
-			var fg := _box(model, "Foregrip", Vector3(0.028, 0.09, 0.03), Vector3(0, bore_y - 0.07, front_z - guard_len * 0.55), body_mat)
+			var fg := GunParts.part(model, "Foregrip", [Vector2(-0.016, 0.045), Vector2(0.016, 0.045), Vector2(0.012, 0.02),
+				Vector2(0.014, -0.04), Vector2(0.008, -0.046), Vector2(-0.012, -0.046), Vector2(-0.016, -0.038),
+				Vector2(-0.012, 0.02)], 0.028, body_mat, Vector3(0, bore_y - 0.07, front_z - guard_len * 0.55), 0.007)
 			fg.rotation.x = -0.15
 	if spec.suppressor:
 		var supp_len := 0.16 if not pistol else 0.13
 		_cylinder(model, "Suppressor", 0.019, supp_len, Vector3(0, bore_y, muzzle_z - supp_len / 2), metal_mat)
 		muzzle_z -= supp_len
 
-	# --- grip and trigger ---
-	var grip := _box(model, "Grip", Vector3(width, 0.11, 0.045), Vector3(0, -0.03, 0.012), body_mat)
-	grip.rotation.x = GRIP_RAKE
-	_box(model, "Trigger", Vector3(0.006, 0.025, 0.008), Vector3(0, 0.012, -0.03), metal_mat)
+	# --- muzzle device ---
+	if not pistol and not spec.suppressor:
+		_cylinder(model, "MuzzleBrake", 0.015 if spec.archetype != "shotgun" else 0.019, 0.04,
+			Vector3(0, bore_y, muzzle_z + 0.02), dark_mat)
+
+	# --- grip and trigger (a pistol already has them) ---
 	if not pistol:
-		_box(model, "TriggerGuard", Vector3(0.008, 0.006, 0.07), Vector3(0, -0.005, -0.03), body_mat)
+		GunParts.grip(model, width * 0.9, body_mat, dark_mat)
+		GunParts.trigger(model, metal_mat, body_mat)
 
 	# --- stock ---
 	var stock_len := 0.0
 	if spec.stock == "fixed":
 		stock_len = 0.3
-		_box(model, "Stock", Vector3(0.038, 0.09, stock_len), Vector3(0, 0.02, rear_z + stock_len / 2), body_mat)
-		_box(model, "ButtPad", Vector3(0.042, 0.14, 0.02), Vector3(0, 0.0, rear_z + stock_len), metal_mat)
+		GunParts.part(model, "Stock", [Vector2(rear_z, 0.028), Vector2(rear_z, 0.066), Vector2(rear_z + 0.1, 0.066),
+			Vector2(rear_z + 0.14, 0.075), Vector2(rear_z + stock_len - 0.01, 0.068), Vector2(rear_z + stock_len - 0.01, -0.068),
+			Vector2(rear_z + stock_len - 0.06, -0.062), Vector2(rear_z + 0.08, 0.012)], 0.038, body_mat, Vector3.ZERO, 0.01)
+		GunParts.part(model, "ButtPad", [Vector2(-0.01, 0.07), Vector2(0.012, 0.064), Vector2(0.012, -0.064),
+			Vector2(-0.01, -0.07)], 0.042, dark_mat, Vector3(0, 0, rear_z + stock_len), 0.006)
 	elif spec.stock == "skeleton":
 		stock_len = 0.26
 		_box(model, "StockTop", Vector3(0.015, 0.015, stock_len), Vector3(0, 0.06, rear_z + stock_len / 2), metal_mat)
@@ -170,7 +198,11 @@ static func build(spec: GunSpec) -> Weapon:
 	var sound: AudioStream = SHOT_SOUND
 	if spec.suppressor:
 		sound = SUPPRESSED_SOUND
-	elif spec.archetype in ["shotgun", "sniper", "rifle"]:
+	elif spec.archetype == "shotgun":
+		sound = SHOTGUN_SOUND
+	elif spec.archetype == "rifle":
+		sound = RIFLE_SOUND
+	elif spec.archetype == "sniper":
 		sound = BIG_SOUND
 	var shot := _audio(gun, "ShotAudio", sound)
 	shot.pitch_scale = PITCH[spec.archetype]
@@ -214,7 +246,13 @@ static func build_magazine(spec: GunSpec, rounds: int = -1) -> Magazine:
 		_:
 			size = Vector3(0.024, 0.11, 0.034) if pistol else Vector3(0.028, 0.15, 0.06)
 	# origin at the top, body hanging down (it slides up into the well)
-	_box(mag, "Body", size, Vector3(0, -size.y / 2, 0), mat)
+	var half := size.z / 2.0
+	var curve := 0.016 if spec.magazine_style == "standard" and not pistol else 0.0
+	var rake := 0.008 if pistol else 0.0
+	GunParts.part(mag, "Body", [Vector2(-half, 0), Vector2(half, 0), Vector2(half + rake - curve * 0.4, -size.y * 0.55),
+		Vector2(half + rake - curve, -size.y), Vector2(-half + rake - curve, -size.y),
+		Vector2(-half + rake - curve * 0.4, -size.y * 0.55)], size.x, mat, Vector3.ZERO, 0.004)
+	_box(mag, "Floorplate", Vector3(size.x * 1.18, 0.012, size.z * 1.12), Vector3(0, -size.y, rake - curve), mat)
 	_shape(mag, "CollisionShape3D", size, Vector3(0, -size.y / 2, 0))
 	if spec.magazine_style == "drum":
 		var drum := _cylinder(mag, "Drum", 0.065 if not pistol else 0.05, 0.05, Vector3(0, -size.y - 0.04, 0), mat)

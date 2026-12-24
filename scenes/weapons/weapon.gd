@@ -32,6 +32,8 @@ signal dry_fired
 
 const CASING_SOUND := preload("res://assets/audio/casing.wav")
 const RACK_SOUND := preload("res://assets/audio/rack.wav")
+const WALL_SOUND := preload("res://assets/audio/impact_wall.wav")
+const PAPER_SOUND := preload("res://assets/audio/impact_paper.wav")
 ## Recoil never walks the aim further than this (rad).
 const MAX_CLIMB := 0.2
 
@@ -83,6 +85,8 @@ func _ready() -> void:
 	for child in get_children():
 		if child is XRToolsGrabPointHand:
 			_grip_points[child] = child.transform
+			var left: bool = child.hand == XRToolsGrabPointHand.Hand.LEFT
+			child.hand_pose = HandPoses.settings(left, child.position.z < -0.1)
 	apply_grip_offset()
 	add_to_group("weapons")
 
@@ -322,6 +326,10 @@ func _on_bullet_landed(hit: Dictionary, direction: Vector3, shot_id: int) -> voi
 		collider.apply_impulse(direction * data.hit_impulse / maxi(data.pellets, 1), hit.position - collider.global_position)
 	if collider is Node3D:
 		Effects.bullet_hole(collider, hit.position, hit.normal)
+	# one smack per shot; steel has its own ring
+	if last_hits.size() == 1 and not collider is PopTarget:
+		Effects.play_at(_effects_parent(), PAPER_SOUND if collider is RangeTarget else WALL_SOUND,
+			hit.position, -6.0)
 	get_tree().call_group("shot_listeners", "on_shot_impact", self, shot_id, collider, hit.position, points)
 
 

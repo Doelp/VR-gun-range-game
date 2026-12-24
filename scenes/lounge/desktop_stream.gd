@@ -12,6 +12,8 @@ const FPS := 30
 
 var texture: ImageTexture
 var monitor := 0
+## Whether the picture is every screen together rather than just `monitor`.
+var whole_desktop := false
 ## Full path of ffmpeg; looked up on PATH when empty.
 var ffmpeg_path := ""
 ## Tests replace the FFmpeg command lines here.
@@ -77,7 +79,9 @@ func stop() -> void:
 
 
 func _launch() -> void:
-	var process := OS.execute_with_pipe(ffmpeg_path, _commands.pop_front())
+	var command: PackedStringArray = _commands.pop_front()
+	whole_desktop = not " ".join(command).contains("ddagrab")
+	var process := OS.execute_with_pipe(ffmpeg_path, command)
 	if process.is_empty():
 		_fail("Could not start FFmpeg.")
 		return

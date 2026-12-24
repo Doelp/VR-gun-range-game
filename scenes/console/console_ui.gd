@@ -45,7 +45,7 @@ func _connect() -> void:
 func _page(title: String) -> VBoxContainer:
 	var page := VBoxContainer.new()
 	page.name = title
-	page.add_theme_constant_override("separation", 10)
+	page.add_theme_constant_override("separation", 6)
 	tabs.add_child(page)
 	return page
 
@@ -81,9 +81,14 @@ func _build_range() -> void:
 	_button(drills, "Pop-ups", func(): director().start_drill(Drill.Kind.POPUP))
 	_button(drills, "Shoot house", func(): director().start_drill(Drill.Kind.HOUSE))
 	_button(drills, "Stop", func(): director().stop_drill())
+	var more := _row(page)
+	_button(more, "Reaction", func(): director().start_drill(Drill.Kind.REACTION))
+	_button(more, "Moving targets", func(): director().start_drill(Drill.Kind.MOVERS))
+	_button(more, "Score attack", func(): director().start_drill(Drill.Kind.SCORE))
 	var places := _row(page)
+	_label(places, "Go")
 	for place in RangeDirector.PLACES:
-		_button(places, "Go: " + place, func(): director().go_to(place))
+		_button(places, place, func(): director().go_to(place))
 	var distance := _row(page)
 	_label(distance, "Lane target")
 	_distance = HSlider.new()
@@ -121,6 +126,7 @@ func _build_settings() -> void:
 	_slider(page, "seated_boost", "Seated height boost (m)", 0.05)
 	_slider(page, "haptics", "Vibration strength", 0.1)
 	_check(page, "button_reload", "B button racks the slide (off = by hand only)")
+	_check(page, "tv_mouse", "TV: trigger clicks your desktop (A + trigger = right click)")
 	var voice := _row(page)
 	_label(voice, "Fabricator: auto-print after voice")
 	var auto := CheckButton.new()

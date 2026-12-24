@@ -26,6 +26,7 @@ func _ready() -> void:
 	wall(Vector2(-22.2, -322), Vector2(-10, -322))
 	wall(Vector2(-10, -322), Vector2(-10, -1.5))
 	add_child(RangeDecor.new())
+	_ambience()
 	_slab(Vector3(31.4, 0.2, 126.6), Vector3(5.6, CEILING + 0.1, -50), _roof())
 	_slab(Vector3(12.3, 0.2, 335.4), Vector3(-16.15, CEILING + 0.1, -154.5), _roof())
 	# the floor between the main lane and the shoot house
@@ -46,6 +47,19 @@ func _ready() -> void:
 	while z > -320.0:
 		lamp(Vector3(-16, CEILING - 0.25, z), 14.0, 1.6)
 		z -= 16.0
+
+
+## Quiet ventilation noise, so the building isn't dead silent.
+func _ambience() -> void:
+	var stream: AudioStreamWAV = load("res://assets/audio/ambience.wav").duplicate()
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	var player := AudioStreamPlayer.new()
+	player.name = "Ambience"
+	player.stream = stream
+	player.volume_db = -30.0
+	player.autoplay = true
+	add_child(player)
 
 
 ## A full-height wall between two points on the floor plan (x, z).

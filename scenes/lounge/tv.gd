@@ -1,13 +1,16 @@
 ## The lounge TV. Point at the screen and pull the trigger to turn the desktop
-## mirror on or off, or talk to it (TvRemote). Its picture faces local +Z.
+## mirror on; after that the trigger clicks and drags the desktop mouse (see
+## DesktopMouse). Turn it off from the console or by voice. Its picture faces
+## local +Z.
 class_name Television
 extends StaticBody3D
 
 const SCREEN := Vector2(3.2, 1.8)
-const IDLE_TEXT := "Point here and pull the trigger\nto watch your desktop.\nOr hold B and say \"search YouTube for...\""
+const IDLE_TEXT := "Point here and pull the trigger\nto watch and use your desktop.\nOr hold B and say \"search YouTube for...\""
 
 var stream: DesktopStream
 var remote: TvRemote
+var mouse: DesktopMouse
 
 var _material: StandardMaterial3D
 var _label: Label3D
@@ -66,6 +69,8 @@ func _ready() -> void:
 	stream = DesktopStream.new()
 	stream.status_changed.connect(_on_status)
 	add_child(stream)
+	mouse = DesktopMouse.new()
+	add_child(mouse)
 	remote = TvRemote.new()
 	remote.tv = self
 	add_child(remote)
@@ -103,11 +108,47 @@ func say(text: String, brief := true) -> void:
 
 
 func pointer_event(event: XRToolsPointerEvent) -> void:
-	if event.event_type != XRToolsPointerEvent.Type.PRESSED:
-		return
-	var pickup := XRToolsFunctionPickup.find_instance(event.pointer)
-	if pickup == null or not is_instance_valid(pickup.picked_up_object):
-		toggle()
+	var using_mouse: bool = is_on() and GameSettings.current().get_value("tv_mouse")
+	match event.event_type:
+		XRToolsPointerEvent.Type.PRESSED:
+			var pickup := XRToolsFunctionPickup.find_instance(event.pointer)
+			if pickup and is_instance_valid(pickup.picked_up_object):
+				return
+			if not using_mouse:
+				toggle()
+			elif _point_mouse(event.position):
+				var controller := XRHelpers.get_xr_controller(event.pointer)
+				mouse.press("right" if controller and controller.is_button_pressed("ax_button") else "left")
+		XRToolsPointerEvent.Type.MOVED:
+			if using_mouse:
+				_point_mouse(event.position)
+		XRToolsPointerEvent.Type.RELEASED, XRToolsPointerEvent.Type.EXITED:
+			mouse.release()
+
+
+## Move the desktop cursor to where the pointer touches the screen.
+func _point_mouse(at: Vector3) -> bool:
+	var local := to_local(at)
+	var uv := Vector2(local.x / SCREEN.x + 0.5, 0.5 - local.y / SCREEN.y)
+	var spot: Variant = DesktopMouse.desktop_point(uv, captured_area())
+	if spot == null:
+		return false
+	mouse.move(spot)
+	return true
+
+
+## What the picture shows, in the system's mouse coordinates.
+func captured_area() -> Rect2i:
+	var screens := maxi(1, DisplayServer.get_screen_count())
+	var index := clampi(stream.monitor, 0, screens - 1)
+	var area := Rect2i(DisplayServer.screen_get_position(index), DisplayServer.screen_get_size(index))
+	if stream.whole_desktop:
+		for i in screens:
+			area = area.merge(Rect2i(DisplayServer.screen_get_position(i), DisplayServer.screen_get_size(i)))
+	if OS.get_name() == "Windows":
+		# Windows puts (0, 0) at the main screen; Godot at the desktop's corner
+		area.position -= DisplayServer.screen_get_position(DisplayServer.get_primary_screen())
+	return area
 
 
 func _off() -> void:

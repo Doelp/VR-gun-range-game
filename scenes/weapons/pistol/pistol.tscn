@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scenes/weapons/weapon.gd" id="1"]
 [ext_resource type="Resource" path="res://scenes/weapons/pistol/pistol_data.tres" id="2"]
@@ -8,31 +8,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/pistol_shot.wav" id="6"]
 [ext_resource type="AudioStream" path="res://assets/audio/dry_fire.wav" id="7"]
 [ext_resource type="AudioStream" path="res://assets/audio/mag_in.wav" id="8"]
-
-[sub_resource type="StandardMaterial3D" id="mat_metal"]
-albedo_color = Color(0.12, 0.12, 0.13, 1)
-metallic = 0.8
-roughness = 0.35
-
-[sub_resource type="StandardMaterial3D" id="mat_polymer"]
-albedo_color = Color(0.08, 0.08, 0.08, 1)
-roughness = 0.8
-
-[sub_resource type="BoxMesh" id="mesh_slide"]
-material = SubResource("mat_metal")
-size = Vector3(0.03, 0.03, 0.19)
-
-[sub_resource type="BoxMesh" id="mesh_frame"]
-material = SubResource("mat_polymer")
-size = Vector3(0.028, 0.025, 0.17)
-
-[sub_resource type="BoxMesh" id="mesh_grip"]
-material = SubResource("mat_polymer")
-size = Vector3(0.03, 0.11, 0.045)
-
-[sub_resource type="BoxMesh" id="mesh_trigger"]
-material = SubResource("mat_metal")
-size = Vector3(0.006, 0.025, 0.008)
+[ext_resource type="Script" path="res://scenes/weapons/pistol/pistol_model.gd" id="9"]
 
 [sub_resource type="BoxShape3D" id="shape_upper"]
 size = Vector3(0.035, 0.06, 0.2)
@@ -60,22 +36,7 @@ transform = Transform3D(1, 0, 0, 0, 0.966, 0.259, 0, -0.259, 0.966, 0, -0.03, 0.
 shape = SubResource("shape_grip")
 
 [node name="Model" type="Node3D" parent="."]
-
-[node name="Slide" type="MeshInstance3D" parent="Model"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.055)
-mesh = SubResource("mesh_slide")
-
-[node name="Frame" type="MeshInstance3D" parent="Model"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.033, -0.05)
-mesh = SubResource("mesh_frame")
-
-[node name="Grip" type="MeshInstance3D" parent="Model"]
-transform = Transform3D(1, 0, 0, 0, 0.966, 0.259, 0, -0.259, 0.966, 0, -0.03, 0.012)
-mesh = SubResource("mesh_grip")
-
-[node name="Trigger" type="MeshInstance3D" parent="Model"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.012, -0.03)
-mesh = SubResource("mesh_trigger")
+script = ExtResource("9")
 
 [node name="Muzzle" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.155)

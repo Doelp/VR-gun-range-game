@@ -19,6 +19,7 @@ const SPEC := {
 	"haptics": [1.0, 0.0, 1.0],
 	"button_reload": [true], # B racks; off = work the slide/pump by hand only
 	"tv_monitor": [0.0, 0.0, 3.0], # which screen the lounge TV mirrors
+	"tv_mouse": [true], # pointing at the TV moves and clicks the desktop mouse
 }
 
 static var _current: GameSettings
